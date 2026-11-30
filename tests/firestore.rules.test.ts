@@ -1,0 +1,137 @@
+// Pruebas de las reglas de seguridad de Firestore.
+// Corren contra el emulador de Firebase (necesita Java instalado):
+//
+//   npm run test:rules
+//
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import { doc, getDoc, getDocs, collection, query, where, runTransaction, serverTimestamp, setDoc, updateDoc, type Firestore } from "firebase/firestore";
+
+let env: RulesTestEnvironment;
+
+// La librería de pruebas devuelve la versión "compat" de Firestore; las funciones
+// modulares (doc, getDoc...) la aceptan igual. El "as" es solo para TypeScript.
+type Ctx = { firestore(): unknown };
+const fs = (ctx: Ctx) => ctx.firestore() as Firestore;
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-ronda",
+    firestore: { rules: readFileSync("firestore.rules", "utf8") },
+  });
+});
+
+afterAll(() => env.cleanup());
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = fs(ctx);
+    await setDoc(doc(db, "admins/alan@ronda.com"), {});
+    await setDoc(doc(db, "settings/store"), { storeOpen: true, storeName: "Ronda" });
+    await setDoc(doc(db, "counters/orders"), { next: 1001 });
+    await setDoc(doc(db, "products/visible"), { name: "Mate", price: 1000, active: true });
+    await setDoc(doc(db, "products/oculto"), { name: "Viejo", price: 1000, active: false });
+    await setDoc(doc(db, "orders/999"), { number: 999, customerName: "Otro cliente" });
+  });
+});
+
+const visitor = () => fs(env.unauthenticatedContext());
+const admin = () => fs(env.authenticatedContext("uid-alan", { email: "alan@ronda.com" }));
+const stranger = () => fs(env.authenticatedContext("uid-x", { email: "x@gmail.com" }));
+
+function draft(extra: Record<string, unknown> = {}) {
+  return {
+    customerName: "Lucía",
+    phone: "1155551234",
+    delivery: "retiro",
+    address: "",
+    notes: "",
+    paymentMethod: "efectivo",
+    status: "nuevo",
+    paid: false,
+    paidAt: null,
+    subtotal: 1000,
+    deliveryCost: 0,
+    total: 1000,
+    stockApplied: false,
+    items: [{ productId: "visible", name: "Mate", category: "mates", unitPrice: 1000, quantity: 1 }],
+    ...extra,
+  };
+}
+
+/** Lo mismo que hace la tienda: transacción contador + pedido. */
+function placeOrder(db: Firestore, extra: Record<string, unknown> = {}, forceNumber?: number) {
+  return runTransaction(db, async (tx) => {
+    const counter = await tx.get(doc(db, "counters/orders"));
+    const next = forceNumber ?? (counter.data()!.next as number);
+    tx.update(doc(db, "counters/orders"), { next: next + 1 });
+    tx.set(doc(db, "orders", String(next)), {
+      ...draft(extra),
+      number: next,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
+describe("catálogo", () => {
+  it("cualquiera ve productos activos, ajustes y categorías", async () => {
+    await assertSucceeds(getDocs(query(collection(visitor(), "products"), where("active", "==", true))));
+    await assertSucceeds(getDoc(doc(visitor(), "settings/store")));
+    await assertSucceeds(getDocs(collection(visitor(), "categories")));
+  });
+  it("nadie de afuera ve productos ocultos ni lista todos", async () => {
+    await assertFails(getDoc(doc(visitor(), "products/oculto")));
+    await assertFails(getDocs(collection(visitor(), "products")));
+  });
+  it("solo el admin modifica productos y ajustes", async () => {
+    await assertFails(updateDoc(doc(visitor(), "products/visible"), { price: 1 }));
+    await assertFails(updateDoc(doc(stranger(), "settings/store"), { storeOpen: false }));
+    await assertSucceeds(updateDoc(doc(admin(), "products/visible"), { price: 2000 }));
+    await assertSucceeds(updateDoc(doc(admin(), "settings/store"), { storeOpen: false }));
+  });
+  it("nadie se puede hacer admin solo", async () => {
+    await assertFails(setDoc(doc(stranger(), "admins/x@gmail.com"), {}));
+  });
+});
+
+describe("pedidos", () => {
+  it("un visitante puede crear un pedido válido con el número que sigue", async () => {
+    await assertSucceeds(placeOrder(visitor()));
+  });
+  it("pero no puede leer pedidos (ni el suyo ni los de otros)", async () => {
+    await assertFails(getDoc(doc(visitor(), "orders/999")));
+    await assertFails(getDocs(collection(stranger(), "orders")));
+  });
+  it("rechaza pedidos que ya vienen pagados, con otro estado o mal sumados", async () => {
+    await assertFails(placeOrder(visitor(), { paid: true }));
+    await assertFails(placeOrder(visitor(), { status: "entregado" }));
+    await assertFails(placeOrder(visitor(), { total: 1 }));
+    await assertFails(placeOrder(visitor(), { items: [] }));
+    await assertFails(placeOrder(visitor(), { delivery: "envio", address: "" }));
+    await assertFails(placeOrder(visitor(), { hacker: true }));
+  });
+  it("rechaza saltear o repetir números", async () => {
+    await assertFails(placeOrder(visitor(), {}, 5000));
+    await assertFails(placeOrder(visitor(), {}, 999));
+  });
+  it("no deja mover el contador sin crear el pedido", async () => {
+    await assertFails(updateDoc(doc(visitor(), "counters/orders"), { next: 1002 }));
+  });
+  it("con la tienda pausada no entran pedidos", async () => {
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(fs(ctx), "settings/store"), { storeOpen: false }));
+    await assertFails(placeOrder(visitor()));
+  });
+  it("el admin lee y actualiza pedidos", async () => {
+    await assertSucceeds(getDoc(doc(admin(), "orders/999")));
+    await assertSucceeds(updateDoc(doc(admin(), "orders/999"), { paid: true }));
+    await assertFails(updateDoc(doc(visitor(), "orders/999"), { paid: true }));
+  });
+});

@@ -1,0 +1,64 @@
+import type { Category, Delivery, Order, OrderStatus, PaymentMethod, Product, Settings } from "../types";
+
+// "Repo" = repositorio: el único lugar que sabe DÓNDE están los datos.
+// Hay dos implementaciones con la misma forma:
+//   - firebase.ts: Firestore + Firebase Auth (producción)
+//   - demo.ts:     localStorage del navegador (modo demo, sin configurar nada)
+// El resto de la app no sabe cuál está usando.
+
+export type NewOrderInput = {
+  customerName: string;
+  phone: string;
+  delivery: Delivery;
+  address: string;
+  notes: string;
+  paymentMethod: PaymentMethod;
+  cart: { productId: string; quantity: number }[];
+};
+
+/** Los datos de un pedido listos para guardar (sin número ni fechas: los pone el repo). */
+export type OrderDraft = Omit<Order, "id" | "number" | "createdAt" | "updatedAt">;
+
+export type ProductInput = Omit<Product, "id">;
+
+export type AdminUser = { email: string };
+
+export interface Repo {
+  mode: "firebase" | "demo";
+
+  // ---------- Catálogo (público) ----------
+  getSettings(): Promise<Settings>;
+  listCategories(): Promise<Category[]>;
+  /** Productos activos. Con all: true, también los ocultos (solo admin). */
+  listProducts(options?: { all?: boolean }): Promise<Product[]>;
+  getProductsByIds(ids: string[]): Promise<Product[]>;
+
+  // ---------- Pedido (público) ----------
+  /** Guarda el pedido y le asigna el próximo número (#1001, #1002...). */
+  insertOrder(draft: OrderDraft): Promise<Order>;
+
+  // ---------- Sesión del panel ----------
+  onAdminChange(callback: (user: AdminUser | null) => void): () => void;
+  signIn(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+
+  // ---------- Panel: pedidos ----------
+  /** Escucha los últimos pedidos en vivo. Devuelve la función para dejar de escuchar. */
+  watchOrders(callback: (orders: Order[]) => void, onError?: (error: Error) => void): () => void;
+  watchOrder(id: string, callback: (order: Order | null) => void): () => void;
+  listOrdersSince(from: Date): Promise<Order[]>;
+  /** Cambia el estado y ajusta el stock (descuenta al confirmar, devuelve al cancelar). */
+  setOrderStatus(id: string, status: OrderStatus): Promise<void>;
+  updateOrder(id: string, changes: { paid?: boolean; paymentMethod?: PaymentMethod }): Promise<void>;
+
+  // ---------- Panel: productos, categorías y ajustes ----------
+  saveProduct(input: ProductInput, id?: string): Promise<string>;
+  deleteProduct(id: string): Promise<void>;
+  saveCategory(category: Category): Promise<void>;
+  deleteCategory(slug: string): Promise<void>;
+  saveSettings(changes: Partial<Settings>): Promise<void>;
+  /** ¿Ya existe la configuración inicial (ajustes y contador de pedidos)? */
+  isInitialized(): Promise<boolean>;
+  /** Crea la configuración inicial. Con withSamples, carga además productos de ejemplo. */
+  initialize(withSamples: boolean): Promise<void>;
+}

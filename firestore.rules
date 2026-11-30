@@ -1,0 +1,123 @@
+rules_version = '2';
+
+// =====================================================================
+// Reglas de seguridad de Firestore.
+// Como la web habla DIRECTO con la base desde el navegador, estas reglas
+// son las que deciden quién puede leer o escribir qué. Son la parte más
+// importante de la seguridad del proyecto.
+//
+// Resumen:
+//   - Cualquiera puede ver el catálogo (productos activos, categorías, configuración).
+//   - Cualquiera puede CREAR un pedido, con validaciones (no puede leer ni tocar otros).
+//   - Solo los administradores (colección "admins") pueden ver pedidos y modificar todo.
+// =====================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Es administrador quien está logueado y tiene un documento admins/{su email}.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+    }
+
+    function isText(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function isMoney(value) {
+      return value is int && value >= 0 && value <= 100000000;
+    }
+
+    // ---------- Catálogo ----------
+
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /categories/{slug} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /products/{id} {
+      // El público solo ve productos activos. Ojo: por eso el catálogo consulta
+      // con where("active", "==", true); si no, Firestore rechaza la consulta.
+      allow read: if resource.data.active == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Administradores ----------
+    // Se cargan a mano desde la consola de Firebase (nadie puede crearse admin solo).
+
+    match /admins/{email} {
+      allow read: if request.auth != null && request.auth.token.email == email;
+      allow write: if false;
+    }
+
+    // ---------- Numeración de pedidos ----------
+    // counters/orders = { next: 1001 }. Para crear el pedido #1001, el navegador
+    // sube el contador a 1002 Y crea orders/1001 en la misma transacción.
+
+    match /counters/orders {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['next'])
+        && request.resource.data.next == resource.data.next + 1
+        && !exists(/databases/$(database)/documents/orders/$(string(resource.data.next)))
+        && existsAfter(/databases/$(database)/documents/orders/$(string(resource.data.next)))
+      );
+    }
+
+    // ---------- Pedidos ----------
+
+    match /orders/{orderId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin() || isValidNewOrder(orderId, request.resource.data);
+    }
+
+    function isValidNewOrder(orderId, o) {
+      let counter = get(/databases/$(database)/documents/counters/orders).data;
+      let counterAfter = getAfter(/databases/$(database)/documents/counters/orders).data;
+      let settings = get(/databases/$(database)/documents/settings/store).data;
+      return
+        // La tienda tiene que estar habilitada
+        settings.storeOpen == true
+        // Número correlativo, usado como id del documento
+        && o.number is int
+        && orderId == string(o.number)
+        && counter.next == o.number
+        && counterAfter.next == o.number + 1
+        // Solo estos campos
+        && o.keys().hasAll(['number', 'createdAt', 'updatedAt', 'customerName', 'phone', 'delivery', 'address',
+                            'notes', 'paymentMethod', 'status', 'paid', 'paidAt', 'subtotal', 'deliveryCost',
+                            'total', 'stockApplied', 'items'])
+        && o.keys().hasOnly(['number', 'createdAt', 'updatedAt', 'customerName', 'phone', 'delivery', 'address',
+                             'notes', 'paymentMethod', 'status', 'paid', 'paidAt', 'subtotal', 'deliveryCost',
+                             'total', 'stockApplied', 'items'])
+        // Fecha puesta por el servidor (no se puede falsificar)
+        && o.createdAt == request.time
+        && o.updatedAt == request.time
+        // Datos del cliente
+        && isText(o.customerName, 2, 80)
+        && isText(o.phone, 6, 30)
+        && o.delivery in ['retiro', 'envio']
+        && isText(o.address, 0, 200)
+        && (o.delivery == 'retiro' || o.address.size() >= 5)
+        && isText(o.notes, 0, 500)
+        && o.paymentMethod in ['efectivo', 'transferencia', 'mercadopago']
+        // Un pedido nuevo siempre arranca así
+        && o.status == 'nuevo'
+        && o.paid == false
+        && o.paidAt == null
+        && o.stockApplied == false
+        // Productos e importes
+        && o.items is list && o.items.size() >= 1 && o.items.size() <= 50
+        && isMoney(o.subtotal) && isMoney(o.deliveryCost) && isMoney(o.total)
+        && o.total == o.subtotal + o.deliveryCost;
+    }
+  }
+}

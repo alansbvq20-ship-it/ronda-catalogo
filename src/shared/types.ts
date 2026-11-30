@@ -1,0 +1,91 @@
+// Tipos compartidos por toda la app (catálogo y panel).
+
+export type Category = {
+  slug: string; // "mates" (va en la URL)
+  name: string; // "Mates"
+  sort: number; // orden en el que se muestran
+};
+
+export type Product = {
+  id: string;
+  slug: string; // /productos/mate-imperial
+  name: string;
+  description: string;
+  price: number; // en pesos, sin centavos
+  category: string; // slug de la categoría
+  image: string | null; // foto comprimida (data URL) o null = se dibuja una ilustración
+  stock: number | null; // null = no controlo stock
+  featured: boolean; // aparece primero
+  active: boolean; // false = oculto en el catálogo
+};
+
+export type Settings = {
+  storeName: string;
+  storeOpen: boolean; // false = se ve el catálogo pero no se pueden enviar pedidos
+  closedMessage: string;
+  whatsappNumber: string; // con código de país, sin + ni espacios: 5491123456789
+  deliveryCost: number; // 0 = gratis o a coordinar
+  freeDeliveryFrom: number; // 0 = nunca
+  pickupInfo: string; // "Retiro en Quilmes centro, de 10 a 18 h"
+};
+
+export type Delivery = "retiro" | "envio";
+export type PaymentMethod = "efectivo" | "transferencia" | "mercadopago";
+export type OrderStatus = "nuevo" | "confirmado" | "preparado" | "entregado" | "cancelado";
+
+export const PAYMENT_METHODS: PaymentMethod[] = ["efectivo", "transferencia", "mercadopago"];
+export const ORDER_STATUSES: OrderStatus[] = ["nuevo", "confirmado", "preparado", "entregado", "cancelado"];
+
+export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
+  efectivo: "Efectivo",
+  transferencia: "Transferencia",
+  mercadopago: "Mercado Pago",
+};
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  nuevo: "Nuevo",
+  confirmado: "Confirmado",
+  preparado: "Preparado",
+  entregado: "Entregado",
+  cancelado: "Cancelado",
+};
+
+export type OrderItem = {
+  productId: string;
+  name: string; // copiamos nombre, categoría y precio del momento:
+  category: string; // si después editás el producto, el pedido no cambia
+  unitPrice: number;
+  quantity: number;
+};
+
+export type Order = {
+  id: string;
+  number: number; // #1001, #1002...
+  createdAt: string; // fecha ISO
+  updatedAt: string;
+  customerName: string;
+  phone: string;
+  delivery: Delivery;
+  address: string;
+  notes: string;
+  paymentMethod: PaymentMethod;
+  status: OrderStatus;
+  paid: boolean;
+  paidAt: string | null;
+  subtotal: number;
+  deliveryCost: number;
+  total: number;
+  stockApplied: boolean; // uso interno: ¿ya se descontó el stock?
+  items: OrderItem[];
+};
+
+/** Lo que guarda el carrito en el navegador. */
+export type CartItem = {
+  productId: string;
+  slug: string;
+  name: string;
+  price: number; // solo para mostrar: el servidor recalcula siempre
+  category: string;
+  image: string | null;
+  quantity: number;
+};

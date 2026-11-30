@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
+
+/*
+  Paleta de Ronda (provisoria). Cambiando estos valores cambia toda la tienda.
+  - yerba: verde principal
+  - calabaza: marrón cálido para acentos
+  - crema: fondo
+  - tinta: texto
+*/
+@theme {
+  --color-yerba-50: #f2f5ef;
+  --color-yerba-100: #e1e9db;
+  --color-yerba-500: #557a4a;
+  --color-yerba-700: #3a5733;
+  --color-yerba-900: #22341f;
+  --color-calabaza-400: #c08a5b;
+  --color-calabaza-600: #8a5a3b;
+  --color-crema: #f7f2e8;
+  --color-tinta: #1f2a1d;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+}
+
+body {
+  background: var(--color-crema);
+  color: var(--color-tinta);
+}
+
+/* Evita que los campos de formulario desborden en pantallas angostas */
+label,
+input,
+select,
+textarea {
+  min-width: 0;
+}

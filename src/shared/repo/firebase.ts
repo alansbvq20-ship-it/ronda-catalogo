@@ -1,0 +1,316 @@
+// Implementación con Firebase: Firestore (datos) + Firebase Auth (login del panel).
+// Todo corre en el navegador; lo que se puede y no se puede hacer lo deciden
+// las reglas de firestore.rules.
+
+import { initializeApp, type FirebaseOptions } from "firebase/app";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  getFirestore,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentSnapshot,
+} from "firebase/firestore";
+import { stockDirection } from "../order-logic";
+import { seedCategories, seedProducts, seedSettings } from "../seed";
+import type { Category, Order, Product, Settings } from "../types";
+import type { AdminUser, Repo } from "./types";
+
+const DEFAULT_SETTINGS: Settings = { ...seedSettings, whatsappNumber: "" };
+
+function toIso(value: unknown): string {
+  if (value instanceof Timestamp) return value.toDate().toISOString();
+  return new Date().toISOString(); // fecha todavía no confirmada por el servidor
+}
+
+function toOrder(snap: DocumentSnapshot): Order {
+  // "estimate": mientras el servidor no confirma la fecha, usamos la hora local
+  const d = snap.data({ serverTimestamps: "estimate" })!;
+  return {
+    ...(d as Omit<Order, "id" | "createdAt" | "updatedAt" | "paidAt">),
+    id: snap.id,
+    createdAt: toIso(d.createdAt),
+    updatedAt: toIso(d.updatedAt),
+    paidAt: d.paidAt ? toIso(d.paidAt) : null,
+  };
+}
+
+function toProduct(snap: DocumentSnapshot): Product {
+  const d = snap.data()!;
+  return {
+    id: snap.id,
+    slug: d.slug,
+    name: d.name,
+    description: d.description ?? "",
+    price: d.price,
+    category: d.category,
+    image: d.image ?? null,
+    stock: d.stock ?? null,
+    featured: Boolean(d.featured),
+    active: Boolean(d.active),
+  };
+}
+
+/** Traduce los errores de Firebase a algo entendible. */
+function friendly(error: unknown): Error {
+  const code = (error as { code?: string })?.code ?? "";
+  const messages: Record<string, string> = {
+    "auth/invalid-credential": "Email o contraseña incorrectos.",
+    "auth/invalid-email": "El email no es válido.",
+    "auth/too-many-requests": "Demasiados intentos. Esperá unos minutos.",
+    "auth/network-request-failed": "Sin conexión. Revisá internet.",
+    "permission-denied": "No tenés permiso para esta acción (revisá las reglas de Firestore).",
+    unavailable: "Sin conexión con Firebase. Revisá internet.",
+  };
+  return new Error(messages[code] ?? (error instanceof Error ? error.message : "Ocurrió un error."));
+}
+
+export function createFirebaseRepo(config: FirebaseOptions): Repo {
+  const app = initializeApp(config);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+  const settingsRef = doc(db, "settings", "store");
+  const counterRef = doc(db, "counters", "orders");
+  const ordersCol = collection(db, "orders");
+  const productsCol = collection(db, "products");
+
+  async function isAdminEmail(email: string | null) {
+    if (!email) return false;
+    try {
+      return (await getDoc(doc(db, "admins", email))).exists();
+    } catch {
+      return false;
+    }
+  }
+
+  return {
+    mode: "firebase",
+
+    // ---------- Catálogo ----------
+
+    async getSettings() {
+      const snap = await getDoc(settingsRef);
+      return { ...DEFAULT_SETTINGS, ...(snap.data() as Partial<Settings> | undefined) };
+    },
+
+    async listCategories() {
+      const snap = await getDocs(query(collection(db, "categories"), orderBy("sort")));
+      return snap.docs.map((d) => ({ slug: d.id, name: d.data().name, sort: d.data().sort ?? 0 }));
+    },
+
+    async listProducts(options) {
+      // Sin "all", la consulta tiene que pedir solo activos: así lo exigen las reglas.
+      const q = options?.all ? productsCol : query(productsCol, where("active", "==", true));
+      const snap = await getDocs(q);
+      return snap.docs.map(toProduct).sort((a, b) => a.name.localeCompare(b.name, "es"));
+    },
+
+    async getProductsByIds(ids) {
+      const snaps = await Promise.all(
+        ids.map((id) => getDoc(doc(productsCol, id)).catch(() => null)), // oculto = sin permiso
+      );
+      return snaps.filter((s): s is DocumentSnapshot => Boolean(s?.exists())).map(toProduct);
+    },
+
+    // ---------- Pedido ----------
+
+    async insertOrder(draft) {
+      try {
+        // Transacción: lee el contador, lo sube en 1 y crea el pedido con ese número.
+        // Si dos clientes piden al mismo tiempo, Firestore reintenta y no se repiten números.
+        const number = await runTransaction(db, async (tx) => {
+          const counter = await tx.get(counterRef);
+          if (!counter.exists()) throw new Error("La tienda todavía no está configurada.");
+          const next = counter.data().next as number;
+          tx.update(counterRef, { next: next + 1 });
+          tx.set(doc(ordersCol, String(next)), {
+            ...draft,
+            number: next,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          return next;
+        });
+        const created = new Date().toISOString();
+        return { ...draft, id: String(number), number, createdAt: created, updatedAt: created };
+      } catch (error) {
+        if ((error as { code?: string }).code === "permission-denied") {
+          throw new Error("No pudimos registrar el pedido. Puede que la tienda esté pausada: probá de nuevo en un rato.");
+        }
+        throw friendly(error);
+      }
+    },
+
+    // ---------- Sesión ----------
+
+    onAdminChange(callback) {
+      return onAuthStateChanged(auth, async (user) => {
+        if (user && (await isAdminEmail(user.email))) callback({ email: user.email! } satisfies AdminUser);
+        else callback(null);
+      });
+    },
+
+    async signIn(email, password) {
+      try {
+        const { user } = await signInWithEmailAndPassword(auth, email.trim(), password);
+        if (!(await isAdminEmail(user.email))) {
+          await signOut(auth);
+          throw new Error("Este usuario no es administrador. Agregalo en la colección \"admins\" de Firestore.");
+        }
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+
+    async signOut() {
+      await signOut(auth);
+    },
+
+    // ---------- Pedidos ----------
+
+    watchOrders(callback, onError) {
+      const q = query(ordersCol, orderBy("createdAt", "desc"), limit(300));
+      return onSnapshot(
+        q,
+        (snap) => callback(snap.docs.map(toOrder)),
+        (error) => onError?.(friendly(error)),
+      );
+    },
+
+    watchOrder(id, callback) {
+      return onSnapshot(doc(ordersCol, id), (snap) => callback(snap.exists() ? toOrder(snap) : null));
+    },
+
+    async listOrdersSince(from) {
+      const q = query(ordersCol, where("createdAt", ">=", Timestamp.fromDate(from)), orderBy("createdAt", "desc"));
+      return (await getDocs(q)).docs.map(toOrder);
+    },
+
+    async setOrderStatus(id, status) {
+      try {
+        await runTransaction(db, async (tx) => {
+          const orderRef = doc(ordersCol, id);
+          const snap = await tx.get(orderRef);
+          if (!snap.exists()) throw new Error("Pedido inexistente");
+          const order = toOrder(snap);
+          const dir = stockDirection(order.stockApplied, status);
+
+          if (dir !== 0) {
+            // En una transacción, primero todas las lecturas y después las escrituras.
+            const refs = order.items.map((i) => doc(productsCol, i.productId));
+            const products = await Promise.all(refs.map((r) => tx.get(r)));
+            products.forEach((p, index) => {
+              const stock = p.exists() ? p.data().stock : null;
+              if (typeof stock === "number") {
+                tx.update(refs[index], {
+                  stock: Math.max(0, stock + dir * order.items[index].quantity),
+                  updatedAt: serverTimestamp(),
+                });
+              }
+            });
+          }
+
+          tx.update(orderRef, {
+            status,
+            stockApplied: dir === 0 ? order.stockApplied : dir === -1,
+            updatedAt: serverTimestamp(),
+          });
+        });
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+
+    async updateOrder(id, changes) {
+      const update: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (changes.paymentMethod) update.paymentMethod = changes.paymentMethod;
+      if (changes.paid !== undefined) {
+        update.paid = changes.paid;
+        update.paidAt = changes.paid ? serverTimestamp() : null;
+      }
+      await updateDoc(doc(ordersCol, id), update).catch((e) => {
+        throw friendly(e);
+      });
+    },
+
+    // ---------- Productos, categorías, ajustes ----------
+
+    async saveProduct(input, id) {
+      const same = await getDocs(query(productsCol, where("slug", "==", input.slug), limit(2)));
+      if (same.docs.some((d) => d.id !== id)) throw new Error("Ya existe otro producto con ese link (slug).");
+
+      const ref = id ? doc(productsCol, id) : doc(productsCol);
+      await setDoc(
+        ref,
+        { ...input, updatedAt: serverTimestamp(), ...(id ? {} : { createdAt: serverTimestamp() }) },
+        { merge: true },
+      ).catch((e) => {
+        throw friendly(e);
+      });
+      return ref.id;
+    },
+
+    async deleteProduct(id) {
+      await deleteDoc(doc(productsCol, id)).catch((e) => {
+        throw friendly(e);
+      });
+    },
+
+    async saveCategory(category: Category) {
+      await setDoc(doc(db, "categories", category.slug), { name: category.name, sort: category.sort });
+    },
+
+    async deleteCategory(slug) {
+      const used = await getDocs(query(productsCol, where("category", "==", slug), limit(1)));
+      if (!used.empty) throw new Error("No se puede borrar: hay productos en esta categoría.");
+      await deleteDoc(doc(db, "categories", slug));
+    },
+
+    async saveSettings(changes) {
+      await setDoc(settingsRef, changes, { merge: true }).catch((e) => {
+        throw friendly(e);
+      });
+    },
+
+    async isInitialized() {
+      const [settings, counter] = await Promise.all([getDoc(settingsRef), getDoc(counterRef)]);
+      return settings.exists() && counter.exists();
+    },
+
+    async initialize(withSamples) {
+      const [settings, counter, products] = await Promise.all([
+        getDoc(settingsRef),
+        getDoc(counterRef),
+        getDocs(query(productsCol, limit(1))),
+      ]);
+      const batch = writeBatch(db);
+      if (!settings.exists()) batch.set(settingsRef, DEFAULT_SETTINGS);
+      if (!counter.exists()) batch.set(counterRef, { next: 1001 });
+      if (withSamples && products.empty) {
+        for (const c of seedCategories) batch.set(doc(db, "categories", c.slug), { name: c.name, sort: c.sort });
+        for (const p of seedProducts) {
+          const { id: _id, ...data } = p;
+          void _id;
+          batch.set(doc(productsCol), { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        }
+      }
+      await batch.commit().catch((e) => {
+        throw friendly(e);
+      });
+    },
+  };
+}

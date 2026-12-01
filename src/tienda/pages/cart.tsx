@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { formatARS, formatPrice } from "../../shared/format";
-import { deliveryCost, prepareOrder, whatsappOrderText, whatsappUrl } from "../../shared/order-logic";
+import { deliveryCost, formatArPhone, parseArPhone, prepareOrder, whatsappOrderText, whatsappUrl } from "../../shared/order-logic";
+import { PhoneField } from "../../shared/phone-field";
 import { ProductImage } from "../../shared/product-image";
 import { repo } from "../../shared/repo";
 import { useStoreStatus } from "../../shared/use-store-status";
@@ -33,6 +34,9 @@ export function CartPage() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<{ number: number; url: string } | null>(null);
   const [customer] = useState(savedCustomer);
+  // Si el cliente vuelve, ve su número guardado ya formateado ("11 2345-6789").
+  const [phone, setPhone] = useState(() => formatArPhone(customer.phone, false) ?? customer.phone);
+  const [phoneChecked, setPhoneChecked] = useState(false); // intentó enviar: mostrar el error aunque no haya salido del campo
 
   // ---------- Pedido enviado ----------
   if (sent) {
@@ -84,12 +88,16 @@ export function CartPage() {
       // vuelve a comprobar de verdad dentro de la transacción que crea el pedido (si falla, el mensaje sale acá).
       const fresh = settings;
       if (hasIssues) throw new Error("Revisá los productos marcados en tu pedido antes de enviarlo.");
+      if (!parseArPhone(phone)) {
+        setPhoneChecked(true);
+        throw new Error("Revisá el número de celular.");
+      }
       if (!fresh.whatsappNumber) throw new Error("La tienda todavía no configuró su número de WhatsApp.");
 
       const result = prepareOrder(
         {
           customerName: text("name"),
-          phone: text("phone"),
+          phone,
           delivery,
           address: text("address"),
           notes: text("notes"),
@@ -162,7 +170,7 @@ export function CartPage() {
           <fieldset className="grid gap-3">
             <legend className="mb-2 font-display text-2xl font-semibold text-oro">Tus datos</legend>
             <input name="name" defaultValue={customer.name} placeholder="Nombre y apellido" autoComplete="name" required className={input} />
-            <input name="phone" defaultValue={customer.phone} type="tel" placeholder="Teléfono / WhatsApp" autoComplete="tel" required className={input} />
+            <PhoneField value={phone} onChange={setPhone} showError={phoneChecked} />
           </fieldset>
 
           <fieldset className="grid gap-2">

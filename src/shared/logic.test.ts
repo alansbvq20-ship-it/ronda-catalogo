@@ -10,7 +10,10 @@ import {
   matchesOrderSearch,
   neededByProduct,
   needsWhatsappNudge,
+  formatArPhone,
   normalizeArPhone,
+  parseArPhone,
+  PHONE_ERROR,
   ORDER_FILTERS,
   prepareOrder,
   prepareParticularOrder,
@@ -426,5 +429,76 @@ describe("precio a consultar", () => {
     expect(formatPrice(null)).toBe("Consultar");
     expect(formatPrice(null, "a consultar")).toBe("a consultar");
     expect(formatPrice(1500)).toMatch(/1.500/);
+  });
+});
+
+// ---------- Celular argentino ----------
+
+describe("celular argentino", () => {
+  const validos: [string, string][] = [
+    ["011 15 2345-6789", "1123456789"],
+    ["11 2345 6789", "1123456789"],
+    ["+54 9 11 2345 6789", "1123456789"],
+    ["+5491123456789", "1123456789"],
+    ["54 11 2345-6789", "1123456789"],
+    ["549 11 15 2345 6789", "1123456789"],
+    ["2214567890", "2214567890"],
+    ["0221 15 456-7890", "2214567890"],
+    ["(0221) 15-456-7890", "2214567890"],
+    ["1123456789", "1123456789"],
+    ["  11-2345-6789  ", "1123456789"],
+    ["0351 15 123 4567", "3511234567"],
+  ];
+
+  it.each(validos)("entiende %s", (escrito, national) => {
+    const p = parseArPhone(escrito);
+    expect(p?.national).toBe(national);
+    expect(p?.e164).toBe("549" + national);
+    expect(normalizeArPhone(escrito)).toBe("549" + national);
+  });
+
+  it.each([
+    ["muy corto", "11 2345 67"],
+    ["muy corto (área sola)", "221"],
+    ["muy largo", "11 2345 6789 0"],
+    ["muy largo con 15 de más", "011 15 15 2345 6789"],
+    ["vacío", ""],
+    ["solo letras", "hola"],
+    ["empieza con 15 (sin código de área)", "15 2345 6789"],
+    ["código de área inexistente", "4123456789"],
+  ])("rechaza un número %s", (_nombre, escrito) => {
+    expect(parseArPhone(escrito)).toBeNull();
+    expect(formatArPhone(escrito)).toBeNull();
+  });
+
+  it("lo muestra lindo", () => {
+    expect(formatArPhone("011 15 2345-6789")).toBe("+54 9 11 2345-6789");
+    expect(formatArPhone("2214567890")).toBe("+54 9 221 456-7890");
+    expect(formatArPhone("+54 9 11 2345 6789", false)).toBe("11 2345-6789");
+  });
+
+  it("el pedido guarda el número ya normalizado (549 + 10 dígitos)", () => {
+    for (const phone of ["011 15 2345-6789", "11 2345 6789", "+54 9 11 2345 6789"]) {
+      const a = prepareOrder({ ...base, phone, cart: [{ productId: yerba.id, quantity: 1 }] }, seedProducts, settings);
+      const b = prepareParticularOrder({ ...base, phone, cart: [{ productId: yerba.id, quantity: 1 }] }, seedProducts, settings);
+      if ("error" in a || "error" in b) throw new Error("no debería fallar con " + phone);
+      expect(a.draft.phone).toBe("5491123456789");
+      expect(b.draft.phone).toBe("5491123456789");
+    }
+  });
+
+  it("no deja enviar el pedido con un número inválido", () => {
+    for (const phone of ["11 2345 67", "11 2345 6789 0", ""]) {
+      const a = prepareOrder({ ...base, phone, cart: [{ productId: yerba.id, quantity: 1 }] }, seedProducts, settings);
+      const b = prepareParticularOrder({ ...base, phone, cart: [{ productId: yerba.id, quantity: 1 }] }, seedProducts, settings);
+      expect(a).toEqual({ error: PHONE_ERROR });
+      expect(b).toEqual({ error: PHONE_ERROR });
+    }
+    expect(PHONE_ERROR).toBe("Revisá el número: tienen que ser 10 dígitos entre código de área y número (sin 0 ni 15).");
+  });
+
+  it("los teléfonos viejos guardados con otro formato siguen sirviendo para escribirles", () => {
+    expect(normalizeArPhone("11 5555-1234")).toBe("5491155551234");
+    expect(normalizeArPhone("5491155551234")).toBe("5491155551234");
   });
 });

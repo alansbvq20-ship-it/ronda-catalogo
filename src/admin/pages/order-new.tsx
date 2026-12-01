@@ -6,6 +6,7 @@ import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import { PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
 import { useAdminData } from "../orders-context";
+import { PhoneField } from "../../shared/phone-field";
 import { Card, PageTitle } from "../ui";
 
 type Line = { productId: string; quantity: number; unitPrice: string };
@@ -18,6 +19,7 @@ export function NewOrderPage() {
 
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
+  const [phoneChecked, setPhoneChecked] = useState(false); // ya intentó guardar: mostrar el error del celular
   const [delivery, setDelivery] = useState<Delivery>("retiro");
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("efectivo");
@@ -46,6 +48,7 @@ export function NewOrderPage() {
   async function submit() {
     if (!settings) return;
     setError(null);
+    setPhoneChecked(true);
     const result = prepareParticularOrder(
       {
         customerName,
@@ -118,18 +121,7 @@ export function NewOrderPage() {
             <span className={labelText}>Cliente</span>
             <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} autoComplete="off" className="campo" />
           </label>
-          <label className={label}>
-            <span className={labelText}>Celular</span>
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              type="tel"
-              inputMode="tel"
-              placeholder="11 5555-1234"
-              autoComplete="off"
-              className="campo"
-            />
-          </label>
+          <PhoneField value={phone} onChange={setPhone} showError={phoneChecked} previewLabel="Le vas a escribir al" />
           <fieldset className="grid gap-2">
             <legend className={`${labelText} mb-1.5`}>Entrega</legend>
             <div className="grid grid-cols-2 gap-2">

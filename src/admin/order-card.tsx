@@ -5,6 +5,7 @@ import {
   hasPriceToConfirm,
   lineTotal,
   directionsUrl,
+  formatArPhone,
   needsWhatsappNudge,
   normalizeArPhone,
   PRICE_ON_REQUEST,
@@ -93,8 +94,8 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
       <div className="grid gap-1 text-sm">
         <p className="text-lg font-semibold leading-tight">{order.customerName}</p>
         <p>
-          <a href={`tel:${order.phone}`} className="underline underline-offset-4">
-            {order.phone}
+          <a href={`tel:+${normalizeArPhone(order.phone)}`} className="underline underline-offset-4">
+            {formatArPhone(order.phone) ?? order.phone}
           </a>
         </p>
         <p>

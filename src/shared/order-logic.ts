@@ -98,11 +98,51 @@ export function whatsappUrl(number: string, text: string) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
+export const PHONE_ERROR = "Revisá el número: tienen que ser 10 dígitos entre código de área y número (sin 0 ni 15).";
+
+/**
+ * Entiende un celular argentino escrito "como sea" y lo deja en 10 dígitos (código de área + número):
+ * saca espacios, guiones y paréntesis; el 0 de adelante; el +54 / 54 / 549; y el 15 que va después del código de área.
+ * Devuelve null si no son 10 dígitos o el código de área no existe.
+ *   "011 15 2345-6789" -> { national: "1123456789", e164: "5491123456789" }
+ */
+export function parseArPhone(input: string): { national: string; e164: string } | null {
+  let digits = input.replace(/\D/g, "").replace(/^0+/, "");
+  if (digits.startsWith("54")) digits = digits.slice(2).replace(/^9/, "").replace(/^0+/, ""); // +54, 54 o 549
+  if (digits.length === 12) {
+    // con el 15 después del código de área (de 2, 3 o 4 dígitos): 11 15 ..., 221 15 ..., 2966 15 ...
+    const area = [2, 3, 4].find((n) => digits.slice(n, n + 2) === "15");
+    if (area === undefined) return null;
+    digits = digits.slice(0, area) + digits.slice(area + 2);
+  }
+  if (!/^\d{10}$/.test(digits)) return null;
+  // Códigos de área argentinos: 11 (Buenos Aires) o 2xx / 3xx. No empiezan con 0, 15, 4... ni 9.
+  if (!/^(11|[23])/.test(digits)) return null;
+  return { national: digits, e164: `549${digits}` };
+}
+
+/**
+ * Número lindo para mostrar: "+54 9 11 2345-6789". Con withPrefix: false queda "11 2345-6789" (para el campo).
+ * Devuelve null si el número no es válido.
+ */
+export function formatArPhone(input: string, withPrefix = true) {
+  const parsed = parseArPhone(input);
+  if (!parsed) return null;
+  const areaLength = parsed.national.startsWith("11") ? 2 : 3; // 11 tiene 2 dígitos; el resto, 3 (a veces 4: solo cambia el espaciado)
+  const area = parsed.national.slice(0, areaLength);
+  const rest = parsed.national.slice(areaLength);
+  const number = `${rest.slice(0, -4)}-${rest.slice(-4)}`;
+  return `${withPrefix ? "+54 9 " : ""}${area} ${number}`;
+}
+
 /**
  * Pasa un teléfono argentino escrito "como sea" al formato de WhatsApp.
  * "11 5555-1234" -> "5491155551234". "+54 9 11 ..." queda igual.
  */
 export function normalizeArPhone(phone: string) {
+  const parsed = parseArPhone(phone);
+  if (parsed) return parsed.e164;
+  // Teléfonos viejos o raros que no cierran en 10 dígitos: se arreglan "lo mejor posible" como antes.
   let digits = phone.replace(/\D/g, "").replace(/^0/, "");
   if (digits.startsWith("54")) return digits;
   digits = digits.replace(/^(\d{2,4})15/, "$1"); // saca el "15" de los celulares viejos
@@ -170,10 +210,10 @@ export function prepareOrder(
   if (!storeStatus(settings, now).open) return { error: settings.closedMessage || "La tienda no está tomando pedidos en este momento." };
 
   const customerName = input.customerName.trim();
-  const phone = input.phone.trim();
+  const parsedPhone = parseArPhone(input.phone);
   const address = input.delivery === "envio" ? input.address.trim() : "";
   if (customerName.length < 2) return { error: "Escribí tu nombre." };
-  if (phone.replace(/\D/g, "").length < 6) return { error: "Escribí un teléfono válido." };
+  if (!parsedPhone) return { error: PHONE_ERROR };
   if (input.delivery === "envio" && address.length < 5) return { error: "Escribí la dirección de envío." };
 
   const result = buildOrderItems(input.cart, products);
@@ -185,7 +225,7 @@ export function prepareOrder(
   return {
     draft: {
       customerName: customerName.slice(0, 80),
-      phone: phone.slice(0, 30),
+      phone: parsedPhone.e164, // ya normalizado (549 + 10 dígitos): "Escribirle" siempre funciona
       delivery: input.delivery,
       address: address.slice(0, 200),
       notes: input.notes.trim().slice(0, 500),
@@ -227,10 +267,10 @@ export function prepareParticularOrder(
   settings: Settings,
 ): { draft: OrderDraft } | { error: string } {
   const customerName = input.customerName.trim();
-  const phone = input.phone.trim();
+  const parsedPhone = parseArPhone(input.phone);
   const address = input.delivery === "envio" ? input.address.trim() : "";
   if (customerName.length < 2) return { error: "Escribí el nombre del cliente." };
-  if (phone.replace(/\D/g, "").length < 6) return { error: "Escribí un celular válido." };
+  if (!parsedPhone) return { error: PHONE_ERROR };
   if (input.delivery === "envio" && address.length < 5) return { error: "Escribí la dirección de envío." };
   if (input.cart.length === 0) return { error: "Agregá al menos un producto." };
   if (input.cart.length > 50) return { error: "El pedido tiene demasiados productos." };
@@ -257,7 +297,7 @@ export function prepareParticularOrder(
   return {
     draft: {
       customerName: customerName.slice(0, 80),
-      phone: phone.slice(0, 30),
+      phone: parsedPhone.e164, // ya normalizado (549 + 10 dígitos): "Escribirle" siempre funciona
       delivery: input.delivery,
       address: address.slice(0, 200),
       notes: input.notes.trim().slice(0, 500),

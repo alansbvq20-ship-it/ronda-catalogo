@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAdminData } from "../orders-context";
 import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
-import { directionsUrl, hasPriceToConfirm, lineTotal, normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
+import { directionsUrl, formatArPhone, hasPriceToConfirm, lineTotal, normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import {
@@ -149,7 +149,7 @@ export function OrderPage() {
       {/* Cliente */}
       <Card className="grid gap-2">
         <p className="text-lg font-semibold">{order.customerName}</p>
-        <p className="text-sm">{order.phone}</p>
+        <p className="text-sm">{formatArPhone(order.phone) ?? order.phone}</p>
         <p className="text-sm">
           {order.delivery === "envio" ? (
             <>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { Product } from "../../shared/types";
 import { useCatalog } from "../catalog";
-import { formatARS } from "../../shared/format";
+import { Hero } from "../hero";
 import { SearchIcon } from "../icons";
 import { ProductRow } from "../product-card";
 
@@ -57,38 +57,8 @@ export function HomePage() {
 
   return (
     <>
-      {/* ---------- Portada: un solo bloque de presentación ---------- */}
-      <section className="relative overflow-hidden">
-        {settings.heroImage ? (
-          <>
-            <img src={settings.heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-b from-noche/70 via-noche/75 to-noche/95" />
-            <div className="relative mx-auto max-w-3xl px-5 py-10 text-center sm:py-16">
-              <h1 className="animate-fade-up text-balance break-words font-display text-4xl font-semibold leading-[1.08] text-crema sm:text-6xl">
-                {settings.heroTitle}
-              </h1>
-              <div className="mx-auto my-4 h-px w-16 bg-oro/70" />
-              <p className="mx-auto max-w-md text-base leading-relaxed text-crema/85">{settings.heroSubtitle}</p>
-            </div>
-          </>
-        ) : (
-          <div className="mx-auto flex max-w-3xl flex-col items-center px-5 pb-4 pt-6 text-center sm:pb-6 sm:pt-10">
-            <h1 className="animate-fade-up">
-              <img
-                src={settings.logo ?? "/logo-ronda.svg"}
-                alt={settings.storeName}
-                className={settings.logo ? "mx-auto h-28 w-28 object-cover sm:h-36 sm:w-36" : "mx-auto h-auto w-[60vw] max-w-[360px]"}
-              />
-            </h1>
-            <p className="mt-3 text-xs font-medium uppercase tracking-[0.3em] text-oro sm:text-sm">Mates · Yerbas · Accesorios</p>
-            {settings.freeDeliveryFrom > 0 && (
-              <p className="mt-2 text-xs uppercase tracking-[0.15em] text-crema/70">
-                Envío sin cargo desde {formatARS(settings.freeDeliveryFrom)}
-              </p>
-            )}
-          </div>
-        )}
-      </section>
+      {/* ---------- Portada (el mismo componente que usa la vista previa de Ajustes) ---------- */}
+      <Hero data={settings} />
 
       {/* ---------- Buscador ---------- */}
       <div className="mx-auto max-w-3xl px-5 pt-4">

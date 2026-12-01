@@ -6,6 +6,7 @@ import { useAdmin } from "../auth";
 import { useAdminData } from "../orders-context";
 import { Card, PageTitle, inputClass } from "../ui";
 import { CategoriesManager } from "../categories";
+import { Hero } from "../../tienda/hero";
 import { HERO_IMAGE, LOGO_IMAGE, compressImage } from "../image";
 
 export function SettingsPage() {
@@ -183,6 +184,8 @@ function Portada({ onMessage }: { onMessage: (m: { ok: boolean; text: string }) 
   const { settings, reloadSettings } = useAdminData();
   const [hero, setHero] = useState<string | null>(settings?.heroImage ?? null);
   const [logo, setLogo] = useState<string | null>(settings?.logo ?? null);
+  const [title, setTitle] = useState(settings?.heroTitle ?? "");
+  const [subtitle, setSubtitle] = useState(settings?.heroSubtitle ?? "");
   const [busy, setBusy] = useState(false);
   if (!settings) return null;
 
@@ -219,39 +222,43 @@ function Portada({ onMessage }: { onMessage: (m: { ok: boolean; text: string }) 
 
   return (
     <Card>
-      <form onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }} className="grid gap-3">
+      <form onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }} className="grid gap-4">
         <h2 className="font-display text-2xl font-semibold text-oro">Portada de la tienda</h2>
 
-        {/* Vista previa */}
-        <div className="relative aspect-[16/9] overflow-hidden border border-oro/25 bg-panel">
-          {hero && <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-noche/90 to-transparent" />
-          <div className="absolute bottom-3 left-3 right-3 text-crema">
-            <p className="font-display text-xl leading-tight">{settings.heroTitle}</p>
-            <p className="text-xs opacity-80">{settings.heroSubtitle}</p>
+        {/* Celular: vista previa arriba y campos abajo. Compu: vista previa a la izquierda y campos a la derecha. */}
+        <div className="grid gap-5 md:grid-cols-[360px_1fr] md:items-start">
+          {/* Vista previa: la misma portada de la tienda, en una pantalla de celular recortada */}
+          <div className="grid max-w-[360px] gap-2 md:sticky md:top-4">
+            <p className="etiqueta text-crema/80">Así se ve en el celular</p>
+            <div className="h-[420px] overflow-hidden border border-oro/40 bg-noche" aria-label="Vista previa de la portada">
+              <Hero data={{ ...settings, heroImage: hero, logo, heroTitle: title, heroSubtitle: subtitle }} />
+            </div>
+            <p className="text-xs text-crema/70">El título y la bajada solo se muestran si cargás una foto de portada.</p>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-3 text-sm">
-          <label className="cursor-pointer rounded-none px-4 py-2 border border-oro/30">
-            {hero ? "Cambiar foto de portada" : "Subir foto de portada"}
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0], "hero")} />
-          </label>
-          {hero && (
-            <button type="button" onClick={() => setHero(null)} className="text-crema/70 underline">
-              Quitar (usar ilustración)
-            </button>
-          )}
-        </div>
-        <p className="-mt-1 text-xs text-crema/60">Ideal: foto horizontal con lugar libre a la izquierda o abajo para el texto.</p>
 
-        <label className="grid gap-1 text-sm font-medium">
-          Título
-          <input name="heroTitle" defaultValue={settings.heroTitle} className={inputClass} />
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          Bajada
-          <input name="heroSubtitle" defaultValue={settings.heroSubtitle} className={inputClass} />
-        </label>
+          <div className="grid gap-3">
+            <div className="flex flex-wrap gap-3 text-sm">
+              <label className="cursor-pointer rounded-none px-4 py-2 border border-oro/30">
+                {hero ? "Cambiar foto de portada" : "Subir foto de portada"}
+                <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0], "hero")} />
+              </label>
+              {hero && (
+                <button type="button" onClick={() => setHero(null)} className="text-crema/70 underline">
+                  Quitar foto
+                </button>
+              )}
+            </div>
+            <p className="-mt-1 text-xs text-crema/60">Ideal: foto horizontal con lugar libre para el texto. Sin foto, se muestra el logo.</p>
+
+            <label className="grid gap-1 text-sm font-medium">
+              Título
+              <input name="heroTitle" value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Bajada
+              <input name="heroSubtitle" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} className={inputClass} />
+            </label>
+
         <label className="grid gap-1 text-sm font-medium">
           Barra de anuncio (arriba de todo)
           <input name="announcement" defaultValue={settings.announcement} placeholder="Envío gratis desde $60.000" className={inputClass} />
@@ -283,6 +290,8 @@ function Portada({ onMessage }: { onMessage: (m: { ok: boolean; text: string }) 
         <button disabled={busy} className="btn-oro justify-self-start px-5 py-2.5 disabled:opacity-50">
           {busy ? "Guardando…" : "Guardar portada"}
         </button>
+          </div>
+        </div>
       </form>
     </Card>
   );

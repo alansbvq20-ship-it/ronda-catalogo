@@ -39,6 +39,10 @@ npm run deploy       # publica hosting + reglas en Firebase
 
 Antes de dar una tarea por terminada: `npm run build` y `npm test` sin errores. Si tocaste reglas, también `npm run test:rules`.
 
+## Al empezar a trabajar
+
+- Al empezar a trabajar: levantar `npm run dev` en segundo plano y avisarle al dueño la dirección (tienda en `http://localhost:5173`, panel en `/admin`). Si ya hay un servidor corriendo (Vite avisa "Found another Vite dev process"), no levantar otro: usar el que está y avisar la misma dirección.
+
 ## Git
 
 - Después de cada cambio que pida el dueño: `npm run build` y `npm test` sin errores, **commit con un mensaje claro en español** y `git push`. Salvo que el dueño diga lo contrario.

@@ -58,7 +58,7 @@ export interface Repo {
   setOrderStatus(id: string, status: OrderStatus): Promise<void>;
   updateOrder(id: string, changes: { paid?: boolean; paymentMethod?: PaymentMethod }): Promise<void>;
   /** Corrige el precio de cada línea (en el mismo orden que los productos del pedido) y el envío; recalcula el total. */
-  repriceOrder(id: string, unitPrices: number[], deliveryCost: number): Promise<void>;
+  repriceOrder(id: string, unitPrices: (number | null)[], deliveryCost: number): Promise<void>;
 
   // ---------- Panel: productos, categorías y ajustes ----------
   saveProduct(input: ProductInput, id?: string): Promise<string>;

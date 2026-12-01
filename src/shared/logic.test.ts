@@ -1,6 +1,7 @@
 // Pruebas de las reglas del negocio. Correlas con: npm test
 import { describe, expect, it } from "vitest";
 import {
+  hasPriceToConfirm,
   mapsUrl,
   matchesOrderSearch,
   needsWhatsappNudge,
@@ -14,6 +15,7 @@ import {
   whatsappToCustomer,
   whatsappUrl,
 } from "./order-logic";
+import { formatPrice } from "./format";
 import { seedProducts, seedSettings } from "./seed";
 import type { Order } from "./types";
 
@@ -241,5 +243,82 @@ describe("links del pedido", () => {
     expect(whatsappToCustomer(aOrder({ status: "confirmado", delivery: "retiro" }), "Ronda")).toContain("retirar");
     expect(whatsappToCustomer(aOrder({ status: "entregado" }), "Ronda")).toContain("entregado");
     expect(whatsappToCustomer(aOrder({ status: "cancelado" }), "Ronda")).toContain("cancelado");
+  });
+});
+
+// ---------- Precio a consultar ----------
+
+describe("precio a consultar", () => {
+  const combo = { ...yerba, id: "combo", slug: "combo", name: "Combo vino", price: null as number | null };
+  const catalog = [...seedProducts, combo];
+
+  it("en un pedido de catálogo la línea queda con unitPrice null y no suma al total", () => {
+    const r = prepareOrder(
+      { ...base, delivery: "retiro", cart: [{ productId: yerba.id, quantity: 2 }, { productId: combo.id, quantity: 1 }] },
+      catalog,
+      settings,
+    );
+    if ("error" in r) throw new Error(r.error);
+    expect(r.draft.items[1].unitPrice).toBeNull();
+    expect(r.draft.subtotal).toBe(2 * yerba.price!);
+    expect(r.draft.total).toBe(2 * yerba.price!);
+    expect(hasPriceToConfirm(r.draft.items)).toBe(true);
+  });
+
+  it("el WhatsApp dice \"a consultar\" y marca el total como parcial", () => {
+    const r = prepareOrder(
+      { ...base, delivery: "retiro", cart: [{ productId: yerba.id, quantity: 1 }, { productId: combo.id, quantity: 1 }] },
+      catalog,
+      settings,
+    );
+    if ("error" in r) throw new Error(r.error);
+    const text = whatsappOrderText({ ...aOrder(), ...r.draft, id: "1", number: 1001, createdAt: "", updatedAt: "" }, settings);
+    expect(text).toContain("Combo vino — a consultar");
+    expect(text).toContain("Subtotal parcial");
+    expect(text).toContain("Total parcial");
+  });
+
+  it("un pedido con todos los precios no dice parcial", () => {
+    const text = whatsappOrderText(aOrder(), settings);
+    expect(text).not.toContain("parcial");
+    expect(text).toContain("*Total: ");
+    expect(hasPriceToConfirm(aOrder().items)).toBe(false);
+  });
+
+  it("el pedido particular acepta null como precio a consultar y respeta el precio del catálogo si no se indica", () => {
+    const input = { ...base, delivery: "retiro" as const };
+    const r = prepareParticularOrder({ ...input, cart: [{ productId: combo.id, quantity: 1, unitPrice: null }, { productId: yerba.id, quantity: 1 }] }, catalog, settings);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.draft.items.map((i) => i.unitPrice)).toEqual([null, yerba.price!]);
+    expect(r.draft.total).toBe(yerba.price!);
+    const r2 = prepareParticularOrder({ ...input, cart: [{ productId: combo.id, quantity: 1 }] }, catalog, settings);
+    if ("error" in r2) throw new Error(r2.error);
+    expect(r2.draft.items[0].unitPrice).toBeNull(); // sin unitPrice usa el del catálogo (que es null)
+  });
+
+  it("EDITAR PRECIOS completa el precio, y recalcula el total", () => {
+    const pending = aOrder({
+      delivery: "retiro", deliveryCost: 0, subtotal: 15800, total: 15800,
+      items: [
+        { productId: "a", name: "Mate camionero", category: "mates", unitPrice: 15800, quantity: 1 },
+        { productId: "c", name: "Combo", category: "mates", unitPrice: null, quantity: 2 },
+      ],
+    });
+    const r = repriceOrder(pending, [15800, 9000], 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.subtotal).toBe(15800 + 18000);
+    expect(r.total).toBe(33800);
+    expect(hasPriceToConfirm(r.items)).toBe(false);
+    // dejar la línea a consultar también es válido (sigue parcial)
+    const still = repriceOrder(pending, [15800, null], 0);
+    if ("error" in still) throw new Error(still.error);
+    expect(still.total).toBe(15800);
+    expect(hasPriceToConfirm(still.items)).toBe(true);
+  });
+
+  it("formatPrice muestra Consultar cuando no hay precio", () => {
+    expect(formatPrice(null)).toBe("Consultar");
+    expect(formatPrice(null, "a consultar")).toBe("a consultar");
+    expect(formatPrice(1500)).toMatch(/1.500/);
   });
 });

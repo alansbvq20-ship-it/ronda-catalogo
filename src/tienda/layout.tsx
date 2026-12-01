@@ -14,7 +14,7 @@ const TAGLINE = "Mates, yerbas y accesorios seleccionados";
 export function Layout() {
   const { settings } = useCatalog();
   const status = useStoreStatus(settings); // abierta o pausada ahora (pausa manual o programada)
-  const { count, subtotal } = useCart();
+  const { count, subtotal, hasPriceToConfirm } = useCart();
   const { pathname } = useLocation();
   const [added, setAdded] = useState<string | null>(null);
   const [bump, setBump] = useState(0);
@@ -109,7 +109,9 @@ export function Layout() {
             to="/carrito"
             className="flex min-h-14 items-center justify-center text-xs font-semibold uppercase tracking-[1.5px] text-oro active:bg-oro active:text-noche"
           >
-            Ver pedido · <span className="ml-1 tabular-nums">{formatARS(subtotal)}</span>
+            Ver pedido · <span className="ml-1 tabular-nums">
+              {hasPriceToConfirm ? (subtotal > 0 ? `${formatARS(subtotal)} + consultar` : "a consultar") : formatARS(subtotal)}
+            </span>
           </Link>
         </div>
       )}

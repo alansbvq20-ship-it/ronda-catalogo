@@ -26,7 +26,8 @@ React 19 + Vite 8 + TypeScript + Tailwind CSS 4 + React Router 8 + Firebase 13 (
 5. **Tipos compartidos** en `src/shared/types.ts`. Los campos nuevos de `Settings` llevan valor por defecto en `src/shared/seed.ts` (`seedSettings`).
 6. **Estilo:** la **tienda y el panel** comparten el mismo estilo oscuro y elegante en verdes de la marca: `src/shared/oscuro.css` (fuentes y componentes `btn-oro`, `campo`, `etiqueta`), que importan `tienda/main.tsx` y `admin/main.tsx`. **Todos los colores se definen en un solo lugar: `@theme` de `src/shared/styles.css`** (`noche` fondo #16231A, `panel` superficies #22341F, `crema` texto #F7F2E8, `oro` acento #C9A66B y `calabaza-400` acento secundario para etiquetas como "Sin stock"). Fuentes: Cormorant Garamond (`font-display`) para títulos y Jost (`font-sans`) para el texto; esquinas rectas, bordes dorados finos y etiquetas en mayúsculas chicas con letter-spacing. Diseño mobile-first (360 a 430 px), sin scroll horizontal. Contraste: texto secundario en crema al 60 % o más.
 7. **React:** un `useEffect` nunca devuelve un valor que no sea una función de limpieza. Escribirlo con llaves: `useEffect(() => { ... }, [])`. Para formularios, usar `onSubmit` con `e.preventDefault()`, no `action={fn}`, porque `action` resetea los campos si hay error.
-8. Precios en **pesos enteros** (sin centavos). Fechas en hora de Argentina (`America/Argentina/Buenos_Aires`).
+8. **Precio a consultar:** `Product.price` y `OrderItem.unitPrice` pueden ser `null`. Esa línea no suma (`lineTotal`/`sumLines` en `order-logic.ts`), el total del pedido es *parcial* (`hasPriceToConfirm`) y se completa con EDITAR PRECIOS (`repriceOrder`). `Product.subtitle` es opcional ("" = sin subtítulo).
+9. Precios en **pesos enteros** (sin centavos). Fechas en hora de Argentina (`America/Argentina/Buenos_Aires`).
 
 ## Comandos
 

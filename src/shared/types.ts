@@ -10,8 +10,9 @@ export type Product = {
   id: string;
   slug: string; // /productos/mate-imperial
   name: string;
+  subtitle: string; // opcional, va debajo del nombre (ej. combos: "Malbec para compartir"); "" = sin subtítulo
   description: string;
-  price: number; // en pesos, sin centavos
+  price: number | null; // en pesos, sin centavos; null = "a consultar" (se completa después en el pedido)
   category: string; // slug de la categoría
   image: string | null; // foto comprimida (data URL) o null = se dibuja una ilustración
   stock: number | null; // null = no controlo stock
@@ -68,7 +69,7 @@ export type OrderItem = {
   productId: string;
   name: string; // copiamos nombre, categoría y precio del momento:
   category: string; // si después editás el producto, el pedido no cambia
-  unitPrice: number;
+  unitPrice: number | null; // null = precio a consultar (se completa con EDITAR PRECIOS)
   quantity: number;
 };
 
@@ -99,7 +100,7 @@ export type CartItem = {
   productId: string;
   slug: string;
   name: string;
-  price: number; // solo para mostrar: el servidor recalcula siempre
+  price: number | null; // solo para mostrar (null = a consultar): el servidor recalcula siempre
   category: string;
   image: string | null;
   quantity: number;

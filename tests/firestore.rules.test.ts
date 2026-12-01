@@ -97,6 +97,13 @@ describe("catálogo", () => {
     await assertSucceeds(updateDoc(doc(admin(), "products/visible"), { price: 2000 }));
     await assertSucceeds(updateDoc(doc(admin(), "settings/store"), { storeOpen: false }));
   });
+  it("un producto puede tener precio a consultar (null) y subtítulo; sigue siendo solo del admin", async () => {
+    const combo = { name: "Combo", subtitle: "Malbec para compartir", price: null, active: true };
+    await assertSucceeds(setDoc(doc(admin(), "products/combo"), combo));
+    await assertFails(setDoc(doc(visitor(), "products/combo2"), combo));
+    // el público lo ve igual que a cualquier producto activo
+    await assertSucceeds(getDoc(doc(visitor(), "products/combo")));
+  });
   it("nadie se puede hacer admin solo", async () => {
     await assertFails(setDoc(doc(stranger(), "admins/x@gmail.com"), {}));
   });
@@ -117,6 +124,18 @@ describe("pedidos", () => {
     await assertFails(placeOrder(visitor(), { items: [] }));
     await assertFails(placeOrder(visitor(), { delivery: "envio", address: "" }));
     await assertFails(placeOrder(visitor(), { hacker: true }));
+  });
+  it("acepta un pedido con productos a consultar (unitPrice null): el total es parcial y tiene que sumar bien", async () => {
+    const items = [
+      { productId: "visible", name: "Mate", category: "mates", unitPrice: 1000, quantity: 2 },
+      { productId: "combo", name: "Combo", category: "mates", unitPrice: null, quantity: 1 },
+    ];
+    await assertSucceeds(placeOrder(visitor(), { items, subtotal: 2000, total: 2000 }));
+  });
+  it("un pedido con todo a consultar tiene subtotal y total en 0, y sigue sin poder mentir en la suma", async () => {
+    const items = [{ productId: "combo", name: "Combo", category: "mates", unitPrice: null, quantity: 1 }];
+    await assertSucceeds(placeOrder(visitor(), { items, subtotal: 0, total: 0 }));
+    await assertFails(placeOrder(visitor(), { items, subtotal: 0, total: 500 }));
   });
   it("rechaza saltear o repetir números", async () => {
     await assertFails(placeOrder(visitor(), {}, 5000));

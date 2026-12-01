@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { formatARS } from "../shared/format";
 import {
+  hasPriceToConfirm,
+  lineTotal,
   mapsUrl,
   needsWhatsappNudge,
   normalizeArPhone,
+  PRICE_ON_REQUEST,
   repriceOrder,
   whatsappToCustomer,
   whatsappUrl,
@@ -60,6 +63,7 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
   const canDeliver = order.status === "confirmado" || order.status === "preparado";
   const delivery = order.delivery === "envio" && order.address.trim() !== "";
   const units = order.items.reduce((n, i) => n + i.quantity, 0);
+  const partial = hasPriceToConfirm(order.items);
 
   return (
     <Card className={`grid gap-3 ${order.status === "nuevo" ? "border-sky-300/70" : ""}`}>
@@ -127,7 +131,11 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
                 <span className="min-w-0">
                   <span className="font-semibold">{i.quantity} ×</span> {i.name}
                 </span>
-                <span className="shrink-0 tabular-nums text-crema/80">{formatARS(i.unitPrice * i.quantity)}</span>
+                {i.unitPrice === null ? (
+                  <span className="shrink-0 text-xs font-medium uppercase tracking-[0.1em] text-calabaza-400">{PRICE_ON_REQUEST}</span>
+                ) : (
+                  <span className="shrink-0 tabular-nums text-crema/80">{formatARS(lineTotal(i))}</span>
+                )}
               </li>
             ))}
           </ul>
@@ -139,10 +147,13 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
           )}
           <p className="mt-2 flex items-baseline justify-between border-t border-oro/20 pt-2 font-display text-3xl font-semibold text-oro">
             <span className="text-base font-sans font-normal text-crema/70">
-              Total · {units} {units === 1 ? "producto" : "productos"}
+              {partial ? "Total parcial" : "Total"} · {units} {units === 1 ? "producto" : "productos"}
             </span>
             <span className="tabular-nums">{formatARS(order.total)}</span>
           </p>
+          {partial && (
+            <p className="mt-1 text-xs text-calabaza-400">Hay productos a consultar: completá el precio con EDITAR PRECIOS.</p>
+          )}
         </div>
       )}
 
@@ -215,13 +226,14 @@ function PriceEditor({
 }: {
   order: Order;
   busy: boolean;
-  onSave: (prices: number[], shipping: number) => void;
+  onSave: (prices: (number | null)[], shipping: number) => void;
   onCancel: () => void;
 }) {
-  const [prices, setPrices] = useState(() => order.items.map((i) => String(i.unitPrice)));
+  const [prices, setPrices] = useState(() => order.items.map((i) => (i.unitPrice === null ? "" : String(i.unitPrice))));
   const [shipping, setShipping] = useState(String(order.deliveryCost));
 
-  const parsed = prices.map((p) => (p.trim() === "" ? NaN : Number(p)));
+  // Un precio vacío solo vale en los productos que ya estaban "a consultar"; en los demás es un error.
+  const parsed = prices.map((p, n) => (p.trim() === "" ? (order.items[n].unitPrice === null ? null : NaN) : Number(p)));
   const preview = repriceOrder(order, parsed, shipping.trim() === "" ? NaN : Number(shipping));
 
   return (
@@ -237,7 +249,9 @@ function PriceEditor({
         <label key={n} className="grid grid-cols-[1fr_8.5rem] items-center gap-3 text-sm">
           <span>
             <span className="font-semibold">{item.quantity} ×</span> {item.name}
-            <span className="block text-xs text-crema/70">precio por unidad</span>
+            <span className="block text-xs text-crema/70">
+              {item.unitPrice === null ? "a consultar: completá el precio por unidad" : "precio por unidad"}
+            </span>
           </span>
           <input
             type="number"
@@ -245,6 +259,7 @@ function PriceEditor({
             min={0}
             step={1}
             value={prices[n]}
+            placeholder={item.unitPrice === null ? "consultar" : undefined}
             onChange={(e) => setPrices((all) => all.map((p, i) => (i === n ? e.target.value : p)))}
             className="campo text-right tabular-nums"
           />
@@ -265,7 +280,7 @@ function PriceEditor({
         </label>
       )}
       <p className="flex items-baseline justify-between border-t border-oro/20 pt-2 font-display text-3xl font-semibold text-oro">
-        <span className="font-sans text-base font-normal text-crema/70">Total nuevo</span>
+        <span className="font-sans text-base font-normal text-crema/70">{"error" in preview || !hasPriceToConfirm(preview.items) ? "Total nuevo" : "Total parcial"}</span>
         <span className="tabular-nums">{"error" in preview ? "—" : formatARS(preview.total)}</span>
       </p>
       {"error" in preview && <p className="text-sm text-calabaza-400">{preview.error}</p>}

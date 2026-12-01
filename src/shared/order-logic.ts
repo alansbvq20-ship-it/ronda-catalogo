@@ -22,6 +22,18 @@ export function deliveryCost(settings: Settings, delivery: Delivery, subtotal: n
 
 export const MAX_QTY = 20;
 
+/** Lo que se escribe en el pedido y en WhatsApp cuando un producto no tiene precio todavía. */
+export const PRICE_ON_REQUEST = "a consultar";
+
+/** Importe de una línea. Con precio "a consultar" no suma nada (0) hasta que se complete. */
+export const lineTotal = (item: Pick<OrderItem, "unitPrice" | "quantity">) => (item.unitPrice ?? 0) * item.quantity;
+
+/** Suma de las líneas que sí tienen precio. */
+export const sumLines = (items: Pick<OrderItem, "unitPrice" | "quantity">[]) => items.reduce((n, i) => n + lineTotal(i), 0);
+
+/** ¿Alguna línea está "a consultar"? Entonces el total es parcial. */
+export const hasPriceToConfirm = (items: Pick<OrderItem, "unitPrice">[]) => items.some((i) => i.unitPrice === null);
+
 /**
  * Arma las líneas del pedido con los productos REALES (precio y stock de la base).
  * Devuelve un error legible si algo no cierra.
@@ -59,17 +71,19 @@ export function buildOrderItems(
 
 /** El texto que el cliente te manda por WhatsApp. */
 export function whatsappOrderText(order: Order, settings: Settings) {
+  const partial = hasPriceToConfirm(order.items);
   const lines = [
     `¡Hola ${settings.storeName}! Quiero hacer este pedido:`,
     ``,
     `*Pedido #${order.number}*`,
-    ...order.items.map((i) => `• ${i.quantity} × ${i.name} — ${formatARS(i.unitPrice * i.quantity)}`),
+    ...order.items.map((i) => `• ${i.quantity} × ${i.name} — ${i.unitPrice === null ? PRICE_ON_REQUEST : formatARS(lineTotal(i))}`),
     ``,
-    `Subtotal: ${formatARS(order.subtotal)}`,
+    `${partial ? "Subtotal parcial" : "Subtotal"}: ${formatARS(order.subtotal)}`,
     order.delivery === "envio"
       ? `Envío: ${order.deliveryCost > 0 ? formatARS(order.deliveryCost) : settings.deliveryCost > 0 ? "gratis" : "a coordinar"}`
       : `Retiro en el local`,
-    `*Total: ${formatARS(order.total)}*`,
+    `*${partial ? "Total parcial" : "Total"}: ${formatARS(order.total)}*`,
+    partial ? `(Los productos "a consultar" se suman cuando te confirmemos el precio.)` : null,
     ``,
     `Nombre: ${order.customerName}`,
     order.delivery === "envio" ? `Dirección: ${order.address}` : null,
@@ -133,7 +147,7 @@ export function prepareOrder(
   const result = buildOrderItems(input.cart, products);
   if ("error" in result) return result;
 
-  const subtotal = result.items.reduce((n, i) => n + i.unitPrice * i.quantity, 0);
+  const subtotal = sumLines(result.items);
   const shipping = deliveryCost(settings, input.delivery, subtotal);
 
   return {
@@ -164,8 +178,8 @@ export function prepareOrder(
 const isPrice = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 100_000_000;
 
 export type ParticularOrderInput = Omit<NewOrderInput, "cart"> & {
-  /** Con unitPrice se usa ese precio (descuento, precio acordado); sin él, el del catálogo. */
-  cart: { productId: string; quantity: number; unitPrice?: number }[];
+  /** Con unitPrice se usa ese precio (descuento, precio acordado; null = a consultar); sin él, el del catálogo. */
+  cart: { productId: string; quantity: number; unitPrice?: number | null }[];
   /** Con deliveryCost se usa ese envío; sin él, el que sale de Ajustes. */
   deliveryCost?: number;
 };
@@ -198,12 +212,12 @@ export function prepareParticularOrder(
     if (product.stock !== null && quantity > product.stock) {
       return { error: `Solo quedan ${product.stock} de "${product.name}" en stock.` };
     }
-    const unitPrice = line.unitPrice ?? product.price;
-    if (!isPrice(unitPrice)) return { error: `Precio inválido en "${product.name}".` };
+    const unitPrice = line.unitPrice === undefined ? product.price : line.unitPrice;
+    if (unitPrice !== null && !isPrice(unitPrice)) return { error: `Precio inválido en "${product.name}".` };
     items.push({ productId: product.id, name: product.name, category: product.category, unitPrice, quantity });
   }
 
-  const subtotal = items.reduce((n, i) => n + i.unitPrice * i.quantity, 0);
+  const subtotal = sumLines(items);
   const shipping = input.delivery === "retiro" ? 0 : (input.deliveryCost ?? deliveryCost(settings, input.delivery, subtotal));
   if (!isPrice(shipping)) return { error: "El envío tiene que ser un monto en pesos." };
   if (!isPrice(subtotal + shipping)) return { error: "El total es demasiado alto." };
@@ -229,18 +243,21 @@ export function prepareParticularOrder(
   };
 }
 
-/** Corrige el precio de cada línea y el envío, y recalcula subtotal y total. El stock no cambia. */
+/**
+ * Corrige el precio de cada línea y el envío, y recalcula subtotal y total. El stock no cambia.
+ * Un precio null deja la línea "a consultar" (el total queda parcial).
+ */
 export function repriceOrder(
   order: Pick<Order, "items" | "delivery">,
-  unitPrices: number[],
+  unitPrices: (number | null)[],
   shipping: number,
 ): { items: OrderItem[]; subtotal: number; deliveryCost: number; total: number } | { error: string } {
   if (unitPrices.length !== order.items.length) return { error: "Falta el precio de algún producto." };
-  if (!unitPrices.every(isPrice)) return { error: "Los precios tienen que ser montos en pesos, sin centavos." };
+  if (!unitPrices.every((p) => p === null || isPrice(p))) return { error: "Los precios tienen que ser montos en pesos, sin centavos." };
   const shippingFinal = order.delivery === "envio" ? shipping : 0;
   if (!isPrice(shippingFinal)) return { error: "El envío tiene que ser un monto en pesos, sin centavos." };
   const items = order.items.map((item, n) => ({ ...item, unitPrice: unitPrices[n] }));
-  const subtotal = items.reduce((total, i) => total + i.unitPrice * i.quantity, 0);
+  const subtotal = sumLines(items);
   if (!isPrice(subtotal + shippingFinal)) return { error: "El total es demasiado alto." };
   return { items, subtotal, deliveryCost: shippingFinal, total: subtotal + shippingFinal };
 }
@@ -286,7 +303,7 @@ export const ORDER_FILTERS: { key: string; label: string; match: (o: Pick<Order,
 /** El mensaje de WhatsApp para escribirle al cliente, según cómo va su pedido. */
 export function whatsappToCustomer(order: Order, storeName: string) {
   const first = order.customerName.trim().split(/\s+/)[0];
-  const total = formatARS(order.total);
+  const total = hasPriceToConfirm(order.items) ? `${formatARS(order.total)} (parcial: falta confirmar el precio de algún producto)` : formatARS(order.total);
   switch (order.status) {
     case "nuevo":
       return [

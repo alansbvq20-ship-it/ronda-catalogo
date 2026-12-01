@@ -57,7 +57,8 @@ type CartContextValue = {
   items: CartItem[];
   ready: boolean; // false durante el render del servidor (ahí no hay localStorage)
   count: number;
-  subtotal: number;
+  subtotal: number; // suma de los productos con precio
+  hasPriceToConfirm: boolean; // hay productos "a consultar": el total es parcial
   add: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
   setQuantity: (productId: string, quantity: number) => void;
   remove: (productId: string) => void;
@@ -76,7 +77,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       items,
       ready,
       count: items.reduce((n, i) => n + i.quantity, 0),
-      subtotal: items.reduce((n, i) => n + i.price * i.quantity, 0),
+      subtotal: items.reduce((n, i) => n + (i.price ?? 0) * i.quantity, 0),
+      hasPriceToConfirm: items.some((i) => i.price === null),
       add: (item, quantity = 1) => {
         // Aviso para mostrar el cartelito "Agregaste…" (lo escucha el layout)
         window.dispatchEvent(new CustomEvent("ronda-added", { detail: item.name }));

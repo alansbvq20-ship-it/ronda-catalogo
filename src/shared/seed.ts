@@ -148,6 +148,7 @@ export const seedProducts: Product[] = (
   {
     slug: "combo-regalo-ronda",
     name: "Combo regalo Ronda",
+    subtitle: "Mate, bombilla, yerba y matera",
     description:
       "Mate imperial, bombilla de alpaca, yerba tradicional 1 kg y matera. Listo para regalar, con tarjeta.",
     price: 135000,
@@ -156,8 +157,8 @@ export const seedProducts: Product[] = (
     stock: 3,
     featured: true,
   },
-] as Omit<Product, "id" | "active">[]
-).map((p) => ({ ...p, id: p.slug, active: true }));
+] as (Omit<Product, "id" | "active" | "subtitle"> & { subtitle?: string })[]
+).map((p) => ({ subtitle: "", ...p, id: p.slug, active: true }));
 
 export const seedSettings: Settings = {
   storeName: "Ronda",

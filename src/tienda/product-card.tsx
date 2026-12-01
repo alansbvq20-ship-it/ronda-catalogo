@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { formatARS } from "../shared/format";
+import { formatPrice } from "../shared/format";
 import { ProductImage } from "../shared/product-image";
 import type { Product } from "../shared/types";
 import { useCart } from "./cart";
@@ -73,7 +73,7 @@ function Lightbox({ product, onClose }: { product: Product; onClose: () => void 
         <ProductImage name={product.name} category={product.category} image={product.image} className="h-full w-full" />
       </div>
       <p className="text-center font-display text-2xl font-semibold text-crema">
-        {product.name} <span className="text-oro">· {formatARS(product.price)}</span>
+        {product.name} <span className="text-oro">· {formatPrice(product.price)}</span>
       </p>
     </div>,
     document.body,
@@ -114,10 +114,11 @@ export function ProductRow({ product }: { product: Product }) {
         <Link to={`/p/${product.slug}`} className="break-words font-display text-xl font-semibold leading-tight text-crema">
           {product.name}
         </Link>
+        {product.subtitle && <p className="mt-0.5 text-sm font-medium text-oro/90">{product.subtitle}</p>}
         {product.description && <p className="mt-1 line-clamp-2 text-sm leading-snug text-crema/70">{product.description}</p>}
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3">
-          <span className="text-base font-medium tabular-nums text-crema">{formatARS(product.price)}</span>
+          <span className="text-base font-medium tabular-nums text-crema">{formatPrice(product.price)}</span>
           {soldOut ? (
             <span className="text-xs font-semibold uppercase tracking-[0.15em] text-calabaza-400">Sin stock</span>
           ) : inCart > 0 ? (

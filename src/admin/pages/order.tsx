@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
-import { normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
+import { hasPriceToConfirm, lineTotal, normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import {
@@ -197,9 +197,9 @@ export function OrderPage() {
             <li key={index} className="flex justify-between gap-3 py-2 text-sm">
               <span>
                 <span className="font-medium">{i.quantity} ×</span> {i.name}
-                <span className="block text-xs text-crema/60">{formatARS(i.unitPrice)} c/u</span>
+                <span className="block text-xs text-crema/60">{i.unitPrice === null ? "precio a consultar" : `${formatARS(i.unitPrice)} c/u`}</span>
               </span>
-              <span className="tabular-nums">{formatARS(i.unitPrice * i.quantity)}</span>
+              <span className={i.unitPrice === null ? "text-calabaza-400" : "tabular-nums"}>{i.unitPrice === null ? "a consultar" : formatARS(lineTotal(i))}</span>
             </li>
           ))}
         </ul>
@@ -215,7 +215,7 @@ export function OrderPage() {
             </div>
           )}
           <div className="flex justify-between text-base font-semibold">
-            <dt>Total</dt>
+            <dt>{hasPriceToConfirm(order.items) ? "Total parcial" : "Total"}</dt>
             <dd className="tabular-nums">{formatARS(order.total)}</dd>
           </div>
         </dl>

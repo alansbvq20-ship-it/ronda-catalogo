@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { formatARS } from "../../shared/format";
+import { formatARS, formatPrice } from "../../shared/format";
 import { deliveryCost, prepareOrder, whatsappOrderText, whatsappUrl } from "../../shared/order-logic";
 import { ProductImage } from "../../shared/product-image";
 import { repo } from "../../shared/repo";
@@ -25,7 +25,7 @@ function savedCustomer(): { name: string; phone: string; address: string } {
 export function CartPage() {
   const { settings } = useCatalog();
   const status = useStoreStatus(settings);
-  const { items, ready, subtotal, setQuantity, remove, clear } = useCart();
+  const { items, ready, subtotal, hasPriceToConfirm, setQuantity, remove, clear } = useCart();
   const [delivery, setDelivery] = useState<Delivery>("envio");
   const [payment, setPayment] = useState<PaymentMethod>("transferencia");
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +133,7 @@ export function CartPage() {
               </Link>
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 break-words font-display text-lg font-semibold leading-tight">{item.name}</p>
-                <p className="text-sm text-crema/75">{formatARS(item.price)}</p>
+                <p className="text-sm text-crema/75">{formatPrice(item.price)}</p>
                 <button onClick={() => remove(item.productId)} className="-ml-1 py-2.5 pl-1 pr-3 text-xs uppercase tracking-[0.15em] text-crema/70 underline-offset-4 hover:text-oro hover:underline">
                   Quitar
                 </button>
@@ -198,7 +198,7 @@ export function CartPage() {
 
           <dl className="grid gap-1 border-t border-oro/25 pt-4 text-sm text-crema/85">
             <div className="flex justify-between">
-              <dt>Productos</dt>
+              <dt>{hasPriceToConfirm ? "Productos (parcial)" : "Productos"}</dt>
               <dd className="tabular-nums">{formatARS(subtotal)}</dd>
             </div>
             {delivery === "envio" && (
@@ -208,9 +208,12 @@ export function CartPage() {
               </div>
             )}
             <div className="flex items-baseline justify-between pt-2 font-display text-3xl font-semibold text-oro">
-              <dt>Total</dt>
+              <dt>{hasPriceToConfirm ? "Total parcial" : "Total"}</dt>
               <dd className="tabular-nums">{formatARS(subtotal + shipping)}</dd>
             </div>
+            {hasPriceToConfirm && (
+              <p className="text-sm text-oro">Hay productos con precio a consultar: te confirmamos el total final por WhatsApp.</p>
+            )}
             {delivery === "envio" && missingForFree > 0 && shipping > 0 && (
               <p className="text-sm text-oro">Te faltan {formatARS(missingForFree)} para el envío gratis.</p>
             )}

@@ -187,7 +187,7 @@ export function salesReport(
       row.units += i.quantity;
       if (src === "catalogo") row.unitsCatalogo += i.quantity;
       else row.unitsParticular += i.quantity;
-      row.revenue += i.unitPrice * i.quantity;
+      row.revenue += i.unitPrice === null ? 0 : i.unitPrice * i.quantity; // "a consultar" sin completar no suma
       if (!seen.has(i.productId)) {
         row.orders += 1;
         seen.add(i.productId);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { formatARS } from "../../shared/format";
+import { formatARS, formatPrice } from "../../shared/format";
 import { deliveryCost, prepareParticularOrder } from "../../shared/order-logic";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
@@ -38,7 +38,7 @@ export function NewOrderPage() {
   const addProduct = (id: string) => {
     const product = byId(id);
     if (!product || lines.some((l) => l.productId === id)) return;
-    setLines((all) => [...all, { productId: id, quantity: 1, unitPrice: String(product.price) }]);
+    setLines((all) => [...all, { productId: id, quantity: 1, unitPrice: product.price === null ? "" : String(product.price) }]);
   };
   const patchLine = (id: string, patch: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.productId === id ? { ...l, ...patch } : l)));
@@ -57,7 +57,7 @@ export function NewOrderPage() {
         cart: lines.map((l) => ({
           productId: l.productId,
           quantity: l.quantity,
-          unitPrice: l.unitPrice.trim() === "" ? NaN : Number(l.unitPrice),
+          unitPrice: l.unitPrice.trim() === "" ? null : Number(l.unitPrice), // vacío = a consultar
         })),
         deliveryCost: delivery === "envio" && shippingOverride !== null ? Number(shippingOverride) : undefined,
       },
@@ -184,7 +184,7 @@ export function NewOrderPage() {
                 .filter((p) => !lines.some((l) => l.productId === p.id))
                 .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} · {formatARS(p.price)}
+                    {p.name} · {formatPrice(p.price)}
                     {p.stock !== null ? ` · stock ${p.stock}` : ""}
                     {p.active ? "" : " · oculto"}
                   </option>
@@ -240,6 +240,7 @@ export function NewOrderPage() {
                           inputMode="numeric"
                           min={0}
                           step={1}
+                          placeholder="a consultar"
                           value={l.unitPrice}
                           onChange={(e) => patchLine(l.productId, { unitPrice: e.target.value })}
                           className="campo min-w-0 text-right tabular-nums"
@@ -281,7 +282,7 @@ export function NewOrderPage() {
               </div>
             )}
             <div className="flex items-baseline justify-between border-t border-oro/25 pt-2 font-display text-3xl font-semibold text-oro">
-              <dt>Total</dt>
+              <dt>{lines.some((l) => l.unitPrice.trim() === "") ? "Total parcial" : "Total"}</dt>
               <dd className="tabular-nums">{formatARS(subtotal + shipping)}</dd>
             </div>
           </dl>

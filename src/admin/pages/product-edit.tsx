@@ -29,6 +29,7 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
   const [slugTouched, setSlugTouched] = useState(Boolean(product));
   const [image, setImage] = useState<string | null>(product?.image ?? null);
   const [category, setCategory] = useState(product?.category ?? categories[0]?.slug ?? "");
+  const [onRequest, setOnRequest] = useState(product ? product.price === null : false); // precio a consultar
   const [trackStock, setTrackStock] = useState(product ? product.stock !== null : true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,13 +46,13 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
 
   async function save(form: FormData) {
     setError(null);
-    const price = Number(form.get("price"));
+    const price = onRequest ? null : Number(form.get("price"));
     const stock = Number(form.get("stock"));
     const finalSlug = slugify(slug || name);
     if (name.trim().length < 2) return setError("Escribí el nombre del producto.");
     if (!finalSlug) return setError("El link del producto no puede quedar vacío.");
     if (!category) return setError("Creá una categoría primero (en Ajustes).");
-    if (!Number.isInteger(price) || price < 0) return setError("El precio tiene que ser un número entero, sin puntos ni centavos.");
+    if (price !== null && (!Number.isInteger(price) || price < 0)) return setError("El precio tiene que ser un número entero, sin puntos ni centavos.");
     if (trackStock && (!Number.isInteger(stock) || stock < 0)) return setError("El stock tiene que ser un número entero.");
 
     setBusy(true);
@@ -60,6 +61,7 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
         {
           name: name.trim(),
           slug: finalSlug,
+          subtitle: String(form.get("subtitle") ?? "").trim().slice(0, 80),
           description: String(form.get("description") ?? "").trim(),
           price,
           category,
@@ -132,13 +134,35 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
             />
           </label>
           <label className="grid gap-1 text-sm font-medium">
+            Subtítulo (opcional)
+            <input
+              name="subtitle"
+              defaultValue={product?.subtitle}
+              maxLength={80}
+              placeholder="Ej.: Malbec para compartir"
+              className={inputClass}
+            />
+            <span className="text-xs font-normal text-crema/70">Se ve debajo del nombre, en la tienda y en el panel.</span>
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
             Descripción
             <textarea name="description" defaultValue={product?.description} rows={3} className={inputClass} />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="grid gap-1 text-sm font-medium">
               Precio ($)
-              <input name="price" type="number" min={0} step={1} inputMode="numeric" defaultValue={product?.price} required className={inputClass} />
+              <input
+                name="price"
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                defaultValue={product?.price ?? undefined}
+                required={!onRequest}
+                disabled={onRequest}
+                placeholder={onRequest ? "A consultar" : undefined}
+                className={`${inputClass} disabled:opacity-50`}
+              />
             </label>
             <label className="grid gap-1 text-sm font-medium">
               Categoría
@@ -151,6 +175,16 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
               </select>
             </label>
           </div>
+
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={onRequest} onChange={(e) => setOnRequest(e.target.checked)} className="mt-0.5 accent-oro" />
+            <span>
+              Precio a consultar
+              <span className="block text-xs text-crema/70">
+                La tienda muestra "Consultar" y se puede agregar igual. El precio se completa después, con EDITAR PRECIOS en el pedido.
+              </span>
+            </span>
+          </label>
 
           <div className="grid grid-cols-2 items-end gap-3">
             <label className="flex items-center gap-2 pb-2.5 text-sm">

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { formatARS } from "../../shared/format";
+import { formatARS, formatPrice } from "../../shared/format";
 import { ProductImage } from "../../shared/product-image";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
@@ -47,7 +47,8 @@ export function ProductPage() {
         <div className="flex min-w-0 flex-col gap-4 md:pt-4">
           {category && <p className="text-xs font-medium uppercase tracking-[0.2em] text-oro">{category.name}</p>}
           <h1 className="break-words font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">{product.name}</h1>
-          <p className="text-2xl font-medium text-oro">{formatARS(product.price)}</p>
+          {product.subtitle && <p className="-mt-2 text-lg text-crema/75">{product.subtitle}</p>}
+          <p className="text-2xl font-medium text-oro">{formatPrice(product.price)}</p>
           <div className="h-px bg-oro/30" />
           {product.description && <p className="text-base leading-relaxed text-crema/80 sm:text-lg">{product.description}</p>}
 

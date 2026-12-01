@@ -1,6 +1,19 @@
 // Pruebas de las reglas del negocio. Correlas con: npm test
 import { describe, expect, it } from "vitest";
-import { normalizeArPhone, prepareOrder, stockDirection, whatsappOrderText, whatsappUrl } from "./order-logic";
+import {
+  mapsUrl,
+  matchesOrderSearch,
+  needsWhatsappNudge,
+  normalizeArPhone,
+  ORDER_FILTERS,
+  prepareOrder,
+  prepareParticularOrder,
+  repriceOrder,
+  stockDirection,
+  whatsappOrderText,
+  whatsappToCustomer,
+  whatsappUrl,
+} from "./order-logic";
 import { salesReport } from "./report";
 import { seedCategories, seedProducts, seedSettings } from "./seed";
 import type { Order } from "./types";
@@ -87,7 +100,7 @@ describe("WhatsApp", () => {
 describe("salesReport", () => {
   const order = (n: number, createdAt: string, extra: Partial<Order>): Order => ({
     id: String(n), number: n, createdAt, updatedAt: createdAt, customerName: "x", phone: "1", delivery: "envio",
-    address: "", notes: "", paymentMethod: "efectivo", status: "entregado", paid: true, paidAt: createdAt,
+    address: "", notes: "", paymentMethod: "efectivo", source: "catalogo", status: "entregado", paid: true, paidAt: createdAt,
     subtotal: 0, deliveryCost: 0, total: 0, stockApplied: true, items: [], ...extra,
   });
   const orders = [
@@ -110,5 +123,153 @@ describe("salesReport", () => {
     expect(r.byCategory[1]).toMatchObject({ slug: "yerbas", revenue: 23700, units: 3 });
     expect(r.byPayment.map((p) => p.method)).toEqual(["transferencia", "efectivo"]);
     expect(r.topProducts[0]).toMatchObject({ name: "Yerba", units: 3 });
+  });
+});
+
+// ---------- Pedidos del panel: particulares, filtros, avisos y precios ----------
+
+const hours = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
+
+function aOrder(extra: Partial<Order> = {}): Order {
+  return {
+    id: "1001", number: 1001, createdAt: hours(1), updatedAt: hours(1), customerName: "Lucía Fernández",
+    phone: "11 5555-1234", delivery: "envio", address: "Calle 123, Quilmes", notes: "", paymentMethod: "efectivo",
+    source: "catalogo", status: "nuevo", paid: false, paidAt: null, subtotal: 22300, deliveryCost: 6500, total: 28800,
+    stockApplied: false,
+    items: [
+      { productId: "a", name: "Mate camionero", category: "mates", unitPrice: 15800, quantity: 1 },
+      { productId: "b", name: "Yerba", category: "yerbas", unitPrice: 3250, quantity: 2 },
+    ],
+    ...extra,
+  };
+}
+
+describe("prepareParticularOrder", () => {
+  const input = { ...base, cart: [{ productId: yerba.id, quantity: 2 }] };
+
+  it("marca el origen como particular y no depende de que la tienda esté abierta", () => {
+    const r = prepareParticularOrder(input, seedProducts, { ...settings, storeOpen: false });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.draft.source).toBe("particular");
+    expect(r.draft.status).toBe("nuevo");
+    expect(r.draft.total).toBe(22300); // 2 × $7.900 + $6.500 de envío
+  });
+
+  it("el pedido de catálogo sigue marcándose como catálogo", () => {
+    const r = prepareOrder({ ...base, cart: [{ productId: yerba.id, quantity: 1 }] }, seedProducts, settings);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.draft.source).toBe("catalogo");
+  });
+
+  it("acepta precio y envío acordados", () => {
+    const r = prepareParticularOrder(
+      { ...base, cart: [{ productId: yerba.id, quantity: 2, unitPrice: 7000 }], deliveryCost: 3000 },
+      seedProducts,
+      settings,
+    );
+    if ("error" in r) throw new Error(r.error);
+    expect(r.draft.subtotal).toBe(14000);
+    expect(r.draft.deliveryCost).toBe(3000);
+    expect(r.draft.total).toBe(17000);
+  });
+
+  it("retiro: sin envío ni dirección", () => {
+    const r = prepareParticularOrder({ ...input, delivery: "retiro", deliveryCost: 9999 }, seedProducts, settings);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.draft.deliveryCost).toBe(0);
+    expect(r.draft.address).toBe("");
+  });
+
+  it("valida cliente, productos, stock y precios", () => {
+    expect(prepareParticularOrder({ ...input, customerName: " " }, seedProducts, settings)).toHaveProperty("error");
+    expect(prepareParticularOrder({ ...input, phone: "123" }, seedProducts, settings)).toHaveProperty("error");
+    expect(prepareParticularOrder({ ...input, address: "" }, seedProducts, settings)).toHaveProperty("error");
+    expect(prepareParticularOrder({ ...input, cart: [] }, seedProducts, settings)).toHaveProperty("error");
+    expect(prepareParticularOrder({ ...input, cart: [{ productId: mate.id, quantity: 11 }] }, seedProducts, settings)).toHaveProperty("error");
+    expect(prepareParticularOrder({ ...input, cart: [{ productId: "no-existe", quantity: 1 }] }, seedProducts, settings)).toHaveProperty("error");
+    expect(prepareParticularOrder({ ...input, cart: [{ productId: yerba.id, quantity: 1, unitPrice: -5 }] }, seedProducts, settings)).toHaveProperty("error");
+    expect(prepareParticularOrder({ ...input, cart: [{ productId: yerba.id, quantity: 1, unitPrice: 10.5 }] }, seedProducts, settings)).toHaveProperty("error");
+  });
+});
+
+describe("repriceOrder", () => {
+  it("corrige precios y envío y recalcula el total", () => {
+    const r = repriceOrder(aOrder(), [15000, 3000], 5000);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.items.map((i) => i.unitPrice)).toEqual([15000, 3000]);
+    expect(r.subtotal).toBe(21000); // 15.000 + 2 × 3.000
+    expect(r.deliveryCost).toBe(5000);
+    expect(r.total).toBe(26000);
+  });
+
+  it("no toca las cantidades (así el stock no cambia)", () => {
+    const r = repriceOrder(aOrder(), [1, 1], 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.items.map((i) => i.quantity)).toEqual([1, 2]);
+  });
+
+  it("un retiro nunca lleva envío", () => {
+    const r = repriceOrder(aOrder({ delivery: "retiro" }), [15800, 3250], 6500);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.deliveryCost).toBe(0);
+    expect(r.total).toBe(r.subtotal);
+  });
+
+  it("rechaza precios inválidos o incompletos", () => {
+    expect(repriceOrder(aOrder(), [1], 0)).toHaveProperty("error");
+    expect(repriceOrder(aOrder(), [-1, 5], 0)).toHaveProperty("error");
+    expect(repriceOrder(aOrder(), [10.5, 5], 0)).toHaveProperty("error");
+    expect(repriceOrder(aOrder(), [10, 5], -1)).toHaveProperty("error");
+  });
+});
+
+describe("aviso de WhatsApp", () => {
+  it("avisa solo si es de catálogo, sigue por confirmar y pasaron más de 2 horas", () => {
+    expect(needsWhatsappNudge(aOrder({ createdAt: hours(3) }))).toBe(true);
+    expect(needsWhatsappNudge(aOrder({ createdAt: hours(1.9) }))).toBe(false);
+    expect(needsWhatsappNudge(aOrder({ createdAt: hours(3), status: "confirmado" }))).toBe(false);
+    expect(needsWhatsappNudge(aOrder({ createdAt: hours(3), status: "cancelado" }))).toBe(false);
+    expect(needsWhatsappNudge(aOrder({ createdAt: hours(30), source: "particular" }))).toBe(false);
+  });
+});
+
+describe("filtros y buscador de pedidos", () => {
+  it("'Confirmados' incluye los preparados; 'Por confirmar' es el estado nuevo", () => {
+    const match = (key: string, status: Order["status"]) => ORDER_FILTERS.find((f) => f.key === key)!.match({ status });
+    expect(match("por-confirmar", "nuevo")).toBe(true);
+    expect(match("por-confirmar", "confirmado")).toBe(false);
+    expect(match("confirmados", "confirmado")).toBe(true);
+    expect(match("confirmados", "preparado")).toBe(true);
+    expect(match("entregados", "entregado")).toBe(true);
+    expect(match("cancelados", "cancelado")).toBe(true);
+    expect(match("cancelados", "nuevo")).toBe(false);
+  });
+
+  it("busca por número, nombre o celular", () => {
+    const o = aOrder();
+    expect(matchesOrderSearch(o, "")).toBe(true);
+    expect(matchesOrderSearch(o, "1001")).toBe(true);
+    expect(matchesOrderSearch(o, "#1001")).toBe(true);
+    expect(matchesOrderSearch(o, "lucía")).toBe(true);
+    expect(matchesOrderSearch(o, "fernandez")).toBe(false);
+    expect(matchesOrderSearch(o, "5555-12")).toBe(true); // celular escrito con guion
+    expect(matchesOrderSearch(o, "11 5555")).toBe(true);
+    expect(matchesOrderSearch(o, "9999")).toBe(false);
+    expect(matchesOrderSearch(o, "ma")).toBe(false);
+  });
+});
+
+describe("links del pedido", () => {
+  it("Cómo llegar abre Google Maps con la dirección codificada", () => {
+    expect(mapsUrl(" Calle 123, Quilmes ")).toBe("https://www.google.com/maps/search/?api=1&query=Calle%20123%2C%20Quilmes");
+  });
+
+  it("el mensaje para escribirle al cliente cambia según el estado", () => {
+    expect(whatsappToCustomer(aOrder(), "Ronda")).toContain("¿Lo confirmamos?");
+    expect(whatsappToCustomer(aOrder(), "Ronda")).toContain("2 × Yerba");
+    expect(whatsappToCustomer(aOrder({ status: "confirmado" }), "Ronda")).toContain("Confirmamos tu pedido #1001");
+    expect(whatsappToCustomer(aOrder({ status: "confirmado", delivery: "retiro" }), "Ronda")).toContain("retirar");
+    expect(whatsappToCustomer(aOrder({ status: "entregado" }), "Ronda")).toContain("entregado");
+    expect(whatsappToCustomer(aOrder({ status: "cancelado" }), "Ronda")).toContain("cancelado");
   });
 });

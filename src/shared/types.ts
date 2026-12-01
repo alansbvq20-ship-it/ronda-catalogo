@@ -38,6 +38,8 @@ export type Settings = {
 
 export type Delivery = "retiro" | "envio";
 export type PaymentMethod = "efectivo" | "transferencia" | "mercadopago";
+/** De dónde viene el pedido: del catálogo (lo hizo el cliente) o particular (lo cargó el dueño a mano). */
+export type OrderSource = "catalogo" | "particular";
 export type OrderStatus = "nuevo" | "confirmado" | "preparado" | "entregado" | "cancelado";
 
 export const PAYMENT_METHODS: PaymentMethod[] = ["efectivo", "transferencia", "mercadopago"];
@@ -50,7 +52,7 @@ export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
 };
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
-  nuevo: "Nuevo",
+  nuevo: "Por confirmar",
   confirmado: "Confirmado",
   preparado: "Preparado",
   entregado: "Entregado",
@@ -76,6 +78,7 @@ export type Order = {
   address: string;
   notes: string;
   paymentMethod: PaymentMethod;
+  source: OrderSource; // los pedidos viejos no lo tienen: se leen como "catalogo"
   status: OrderStatus;
   paid: boolean;
   paidAt: string | null;

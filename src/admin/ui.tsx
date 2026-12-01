@@ -36,13 +36,15 @@ export function formatDateTime(iso: string) {
   return dateTime.format(new Date(iso));
 }
 
-/** "hace 5 min", "hace 2 h", o la fecha si es más viejo. */
+/** "hace 5 min", "hace 2 horas", "hace 3 días". */
 export function timeAgo(iso: string) {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (minutes < 1) return "recién";
   if (minutes < 60) return `hace ${minutes} min`;
-  if (minutes < 24 * 60) return `hace ${Math.round(minutes / 60)} h`;
-  return formatDateTime(iso);
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `hace ${hours} ${hours === 1 ? "hora" : "horas"}`;
+  const days = Math.round(hours / 24);
+  return `hace ${days} ${days === 1 ? "día" : "días"}`;
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {

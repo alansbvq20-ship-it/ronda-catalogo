@@ -7,6 +7,7 @@ import { OrdersProvider } from "./orders-context";
 import { AdminLayout } from "./layout";
 import { OrdersPage } from "./pages/orders";
 import { OrderPage } from "./pages/order";
+import { NewOrderPage } from "./pages/order-new";
 import { DashboardPage } from "./pages/dashboard";
 import { ProductsPage } from "./pages/products";
 import { ProductEditPage } from "./pages/product-edit";
@@ -28,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<Navigate to="/admin/pedidos" replace />} />
               <Route path="pedidos" element={<OrdersPage />} />
+              <Route path="pedidos/nuevo" element={<NewOrderPage />} />
               <Route path="pedidos/:id" element={<OrderPage />} />
               <Route path="ventas" element={<DashboardPage />} />
               <Route path="productos" element={<ProductsPage />} />

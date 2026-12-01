@@ -77,6 +77,40 @@ textarea {
     cursor: not-allowed;
   }
 
+  /* Acción destructiva (descartar, cancelar): mismo molde que .btn-oro pero en rojo suave */
+  .btn-peligro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 1.5rem;
+    border: 1px solid #f87171;
+    background: transparent;
+    color: #fca5a5;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .btn-peligro:active {
+    background: #f87171;
+    color: var(--color-noche);
+  }
+  @media (hover: hover) {
+    .btn-peligro:hover:not(:disabled) {
+      background: #f87171;
+      color: var(--color-noche);
+    }
+  }
+  .btn-peligro:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   /* Campos de formulario: fondo oscuro y borde dorado fino */
   .campo {
     width: 100%;

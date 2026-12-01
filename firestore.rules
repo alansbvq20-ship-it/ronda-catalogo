@@ -8,7 +8,8 @@ rules_version = '2';
 //
 // Resumen:
 //   - Cualquiera puede ver el catálogo (productos activos, categorías, configuración).
-//   - Cualquiera puede CREAR un pedido, con validaciones (no puede leer ni tocar otros).
+//   - Cualquiera puede CREAR un pedido de catálogo, con validaciones (no puede leer ni tocar otros).
+//   - Los pedidos "particular" (cargados a mano) solo los crea el admin.
 //   - Solo los administradores (colección "admins") pueden ver pedidos y modificar todo.
 // =====================================================================
 
@@ -97,7 +98,10 @@ service cloud.firestore {
                             'total', 'stockApplied', 'items'])
         && o.keys().hasOnly(['number', 'createdAt', 'updatedAt', 'customerName', 'phone', 'delivery', 'address',
                              'notes', 'paymentMethod', 'status', 'paid', 'paidAt', 'subtotal', 'deliveryCost',
-                             'total', 'stockApplied', 'items'])
+                             'total', 'stockApplied', 'items', 'source'])
+        // El origen es opcional (versiones viejas de la tienda no lo mandan), pero un visitante
+        // solo puede crear pedidos "catalogo": los "particular" los carga únicamente el admin.
+        && (!('source' in o) || o.source == 'catalogo')
         // Fecha puesta por el servidor (no se puede falsificar)
         && o.createdAt == request.time
         && o.updatedAt == request.time

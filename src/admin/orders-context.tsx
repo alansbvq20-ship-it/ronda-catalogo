@@ -63,7 +63,7 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
           const max = list.reduce((n, o) => Math.max(n, o.number), 0);
           // La primera vez solo tomamos referencia; después, todo número mayor es nuevo
           if (lastNumber.current !== null && max > lastNumber.current) {
-            const fresh = list.filter((o) => o.number > lastNumber.current! && o.status === "nuevo");
+            const fresh = list.filter((o) => o.number > lastNumber.current! && o.status === "nuevo" && o.source === "catalogo"); // los particulares los cargo yo: no avisan
             if (fresh.length) {
               beep();
               setToast(fresh[0]);

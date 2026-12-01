@@ -80,6 +80,9 @@ export function OrderPage() {
         <h1 className="font-display text-3xl">Pedido #{order.number}</h1>
         <StatusBadge status={order.status} />
         <PaidBadge paid={order.paid} />
+        {order.source === "particular" && (
+          <span className="inline-block border border-oro/60 px-2 py-0.5 text-xs font-medium uppercase tracking-[0.1em] text-oro">Particular</span>
+        )}
       </div>
       <p className="-mt-3 text-sm text-crema/70">{formatDateTime(order.createdAt)}</p>
 

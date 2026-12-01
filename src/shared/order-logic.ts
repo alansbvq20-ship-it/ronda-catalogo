@@ -142,6 +142,7 @@ export function prepareOrder(
       address: address.slice(0, 200),
       notes: input.notes.trim().slice(0, 500),
       paymentMethod: input.paymentMethod,
+      source: "catalogo",
       status: "nuevo",
       paid: false,
       paidAt: null,
@@ -152,4 +153,153 @@ export function prepareOrder(
       items: result.items,
     },
   };
+}
+
+// ---------------------------------------------------------------------
+// Panel: pedidos particulares, filtros, avisos y corrección de precios
+// ---------------------------------------------------------------------
+
+const isPrice = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 100_000_000;
+
+export type ParticularOrderInput = Omit<NewOrderInput, "cart"> & {
+  /** Con unitPrice se usa ese precio (descuento, precio acordado); sin él, el del catálogo. */
+  cart: { productId: string; quantity: number; unitPrice?: number }[];
+  /** Con deliveryCost se usa ese envío; sin él, el que sale de Ajustes. */
+  deliveryCost?: number;
+};
+
+/**
+ * Arma un pedido que carga el dueño a mano (Instagram, en persona…).
+ * A diferencia del de catálogo: no depende de que la tienda esté abierta, puede usar
+ * productos ocultos y precios o envío acordados. El stock sí se respeta.
+ */
+export function prepareParticularOrder(
+  input: ParticularOrderInput,
+  products: Product[],
+  settings: Settings,
+): { draft: OrderDraft } | { error: string } {
+  const customerName = input.customerName.trim();
+  const phone = input.phone.trim();
+  const address = input.delivery === "envio" ? input.address.trim() : "";
+  if (customerName.length < 2) return { error: "Escribí el nombre del cliente." };
+  if (phone.replace(/\D/g, "").length < 6) return { error: "Escribí un celular válido." };
+  if (input.delivery === "envio" && address.length < 5) return { error: "Escribí la dirección de envío." };
+  if (input.cart.length === 0) return { error: "Agregá al menos un producto." };
+  if (input.cart.length > 50) return { error: "El pedido tiene demasiados productos." };
+
+  const items: OrderItem[] = [];
+  for (const line of input.cart) {
+    const product = products.find((p) => p.id === line.productId);
+    const quantity = Math.floor(Number(line.quantity));
+    if (!product) return { error: "Un producto ya no existe. Sacalo del pedido." };
+    if (!(quantity > 0) || quantity > 99) return { error: `Cantidad inválida en "${product.name}".` };
+    if (product.stock !== null && quantity > product.stock) {
+      return { error: `Solo quedan ${product.stock} de "${product.name}" en stock.` };
+    }
+    const unitPrice = line.unitPrice ?? product.price;
+    if (!isPrice(unitPrice)) return { error: `Precio inválido en "${product.name}".` };
+    items.push({ productId: product.id, name: product.name, category: product.category, unitPrice, quantity });
+  }
+
+  const subtotal = items.reduce((n, i) => n + i.unitPrice * i.quantity, 0);
+  const shipping = input.delivery === "retiro" ? 0 : (input.deliveryCost ?? deliveryCost(settings, input.delivery, subtotal));
+  if (!isPrice(shipping)) return { error: "El envío tiene que ser un monto en pesos." };
+  if (!isPrice(subtotal + shipping)) return { error: "El total es demasiado alto." };
+
+  return {
+    draft: {
+      customerName: customerName.slice(0, 80),
+      phone: phone.slice(0, 30),
+      delivery: input.delivery,
+      address: address.slice(0, 200),
+      notes: input.notes.trim().slice(0, 500),
+      paymentMethod: input.paymentMethod,
+      source: "particular",
+      status: "nuevo",
+      paid: false,
+      paidAt: null,
+      subtotal,
+      deliveryCost: shipping,
+      total: subtotal + shipping,
+      stockApplied: false,
+      items,
+    },
+  };
+}
+
+/** Corrige el precio de cada línea y el envío, y recalcula subtotal y total. El stock no cambia. */
+export function repriceOrder(
+  order: Pick<Order, "items" | "delivery">,
+  unitPrices: number[],
+  shipping: number,
+): { items: OrderItem[]; subtotal: number; deliveryCost: number; total: number } | { error: string } {
+  if (unitPrices.length !== order.items.length) return { error: "Falta el precio de algún producto." };
+  if (!unitPrices.every(isPrice)) return { error: "Los precios tienen que ser montos en pesos, sin centavos." };
+  const shippingFinal = order.delivery === "envio" ? shipping : 0;
+  if (!isPrice(shippingFinal)) return { error: "El envío tiene que ser un monto en pesos, sin centavos." };
+  const items = order.items.map((item, n) => ({ ...item, unitPrice: unitPrices[n] }));
+  const subtotal = items.reduce((total, i) => total + i.unitPrice * i.quantity, 0);
+  if (!isPrice(subtotal + shippingFinal)) return { error: "El total es demasiado alto." };
+  return { items, subtotal, deliveryCost: shippingFinal, total: subtotal + shippingFinal };
+}
+
+export const NUDGE_AFTER_HOURS = 2;
+export const WHATSAPP_NUDGE_TEXT =
+  "¿Sin mensaje de WhatsApp? Pasaron más de 2 horas y el pedido sigue sin confirmar. Puede que el cliente no haya enviado el mensaje.";
+
+/** Un pedido de catálogo que lleva más de 2 horas "por confirmar": quizá el cliente nunca mandó el WhatsApp. */
+export function needsWhatsappNudge(order: Pick<Order, "source" | "status" | "createdAt">, now = Date.now()) {
+  return (
+    order.source === "catalogo" &&
+    order.status === "nuevo" &&
+    now - new Date(order.createdAt).getTime() > NUDGE_AFTER_HOURS * 3_600_000
+  );
+}
+
+/** Abre Google Maps con la dirección ya buscada. */
+export function mapsUrl(address: string) {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.trim())}`;
+}
+
+/** Busca por número de pedido, nombre o celular (con o sin guiones y espacios). */
+export function matchesOrderSearch(order: Pick<Order, "number" | "customerName" | "phone">, search: string) {
+  const text = search.trim().toLowerCase().replace(/^#/, "");
+  if (!text) return true;
+  const digits = text.replace(/\D/g, "");
+  return (
+    order.customerName.toLowerCase().includes(text) ||
+    (digits !== "" && String(order.number).includes(digits)) ||
+    (digits.length >= 3 && order.phone.replace(/\D/g, "").includes(digits))
+  );
+}
+
+/** Filtros de la pestaña Pedidos. "Confirmados" incluye los que ya están preparados. */
+export const ORDER_FILTERS: { key: string; label: string; match: (o: Pick<Order, "status">) => boolean }[] = [
+  { key: "por-confirmar", label: "Por confirmar", match: (o) => o.status === "nuevo" },
+  { key: "confirmados", label: "Confirmados", match: (o) => o.status === "confirmado" || o.status === "preparado" },
+  { key: "entregados", label: "Entregados", match: (o) => o.status === "entregado" },
+  { key: "cancelados", label: "Cancelados", match: (o) => o.status === "cancelado" },
+];
+
+/** El mensaje de WhatsApp para escribirle al cliente, según cómo va su pedido. */
+export function whatsappToCustomer(order: Order, storeName: string) {
+  const first = order.customerName.trim().split(/\s+/)[0];
+  const total = formatARS(order.total);
+  switch (order.status) {
+    case "nuevo":
+      return [
+        `¡Hola ${first}! Te escribimos de ${storeName} por tu pedido #${order.number}:`,
+        ...order.items.map((i) => `• ${i.quantity} × ${i.name}`),
+        `Total: ${total}. ¿Lo confirmamos?`,
+      ].join("\n");
+    case "confirmado":
+    case "preparado":
+      return `¡Hola ${first}! Confirmamos tu pedido #${order.number} por ${total}. ${
+        order.delivery === "envio" ? "Te avisamos cuando salga." : "Te avisamos cuando esté listo para retirar."
+      } ¡Gracias!`;
+    case "entregado":
+      return `¡Hola ${first}! Tu pedido #${order.number} ya fue entregado. ¡Gracias por elegirnos!`;
+    case "cancelado":
+      return `¡Hola ${first}! Tu pedido #${order.number} quedó cancelado. Si querés retomarlo, escribinos.`;
+  }
 }

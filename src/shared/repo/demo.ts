@@ -4,7 +4,7 @@
 // tienda aparece en el panel (abrilos en dos pestañas).
 
 import { seedCategories, seedProducts, seedSettings } from "../seed";
-import { stockDirection } from "../order-logic";
+import { repriceOrder, stockDirection } from "../order-logic";
 import type { Category, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
 
@@ -36,6 +36,7 @@ function load(): Db {
     if (raw) {
       const db = JSON.parse(raw) as Db;
       db.settings = { ...seedSettings, ...db.settings }; // completa campos nuevos
+      db.orders = db.orders.map((o) => ({ ...o, source: o.source ?? "catalogo" })); // pedidos viejos
       return db;
     }
   } catch {
@@ -155,6 +156,15 @@ export function createDemoRepo(): Repo {
       }
       order.status = status;
       order.updatedAt = now();
+      save(db);
+    },
+    async repriceOrder(id, unitPrices, shipping) {
+      const db = load();
+      const order = db.orders.find((o) => o.id === id);
+      if (!order) throw new Error("Pedido inexistente");
+      const result = repriceOrder(order, unitPrices, shipping);
+      if ("error" in result) throw new Error(result.error);
+      Object.assign(order, result, { updatedAt: now() });
       save(db);
     },
     async updateOrder(id, changes) {

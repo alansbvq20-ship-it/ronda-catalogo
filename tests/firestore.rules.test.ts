@@ -134,4 +134,25 @@ describe("pedidos", () => {
     await assertSucceeds(updateDoc(doc(admin(), "orders/999"), { paid: true }));
     await assertFails(updateDoc(doc(visitor(), "orders/999"), { paid: true }));
   });
+  it("un visitante puede crear un pedido de catálogo con el origen explícito", async () => {
+    await assertSucceeds(placeOrder(visitor(), { source: "catalogo" }));
+  });
+  it("un visitante NO puede crear pedidos particulares (solo el admin)", async () => {
+    await assertFails(placeOrder(visitor(), { source: "particular" }));
+    await assertFails(placeOrder(stranger(), { source: "particular" })); // logueado pero no admin
+    await assertFails(placeOrder(visitor(), { source: "cualquier-cosa" }));
+    await assertFails(placeOrder(visitor(), { source: null }));
+  });
+  it("el admin sí crea pedidos particulares, incluso ya confirmados y con la tienda pausada", async () => {
+    await assertSucceeds(placeOrder(admin(), { source: "particular" }));
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(fs(ctx), "settings/store"), { storeOpen: false }));
+    await assertSucceeds(placeOrder(admin(), { source: "particular", status: "confirmado" }));
+  });
+  it("solo el admin corrige precios y envío de un pedido (y pasarlo a particular o catálogo)", async () => {
+    const fix = { items: [{ productId: "visible", name: "Mate", category: "mates", unitPrice: 900, quantity: 1 }], subtotal: 900, deliveryCost: 0, total: 900 };
+    await assertSucceeds(updateDoc(doc(admin(), "orders/999"), fix));
+    await assertFails(updateDoc(doc(visitor(), "orders/999"), fix));
+    await assertFails(updateDoc(doc(stranger(), "orders/999"), fix));
+    await assertFails(updateDoc(doc(visitor(), "orders/999"), { source: "particular" }));
+  });
 });

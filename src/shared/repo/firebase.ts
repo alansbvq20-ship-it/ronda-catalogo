@@ -24,7 +24,7 @@ import {
   writeBatch,
   type DocumentSnapshot,
 } from "firebase/firestore";
-import { stockDirection } from "../order-logic";
+import { repriceOrder, stockDirection } from "../order-logic";
 import { seedCategories, seedProducts, seedSettings } from "../seed";
 import type { Category, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
@@ -40,8 +40,9 @@ function toOrder(snap: DocumentSnapshot): Order {
   // "estimate": mientras el servidor no confirma la fecha, usamos la hora local
   const d = snap.data({ serverTimestamps: "estimate" })!;
   return {
-    ...(d as Omit<Order, "id" | "createdAt" | "updatedAt" | "paidAt">),
+    ...(d as Omit<Order, "id" | "createdAt" | "updatedAt" | "paidAt" | "source">),
     id: snap.id,
+    source: d.source === "particular" ? "particular" : "catalogo",
     createdAt: toIso(d.createdAt),
     updatedAt: toIso(d.updatedAt),
     paidAt: d.paidAt ? toIso(d.paidAt) : null,
@@ -254,6 +255,21 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
       await updateDoc(doc(ordersCol, id), update).catch((e) => {
         throw friendly(e);
       });
+    },
+
+    async repriceOrder(id, unitPrices, shipping) {
+      try {
+        await runTransaction(db, async (tx) => {
+          const orderRef = doc(ordersCol, id);
+          const snap = await tx.get(orderRef);
+          if (!snap.exists()) throw new Error("Pedido inexistente");
+          const result = repriceOrder(toOrder(snap), unitPrices, shipping);
+          if ("error" in result) throw new Error(result.error);
+          tx.update(orderRef, { ...result, updatedAt: serverTimestamp() });
+        });
+      } catch (error) {
+        throw friendly(error);
+      }
     },
 
     // ---------- Productos, categorías, ajustes ----------

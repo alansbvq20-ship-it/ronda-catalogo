@@ -18,7 +18,7 @@ React 19 + Vite 8 + TypeScript + Tailwind CSS 4 + React Router 8 + Firebase 13 (
    - `firebase.ts`: producción (Firestore)
    - `demo.ts`: modo demo en localStorage (se usa cuando no hay `.env.local`)
    Si agregás un método o un campo, implementalo en las dos.
-2. **Seguridad = `firestore.rules`.** Si cambiás la forma de un documento (sobre todo `orders`), actualizá las reglas y `tests/firestore.rules.test.ts`. Un pedido creado por un visitante tiene que pasar `isValidNewOrder` (campos exactos, `status: "nuevo"`, `paid: false`, número correlativo, tienda abierta).
+2. **Seguridad = `firestore.rules`.** Si cambiás la forma de un documento (sobre todo `orders`), actualizá las reglas y `tests/firestore.rules.test.ts`. Un pedido creado por un visitante tiene que pasar `isValidNewOrder` (campos exactos, `status: "nuevo"`, `paid: false`, número correlativo, tienda abierta). Los pedidos tienen un campo `source`: `"catalogo"` (lo crea el cliente; los viejos sin campo se leen así) o `"particular"` (lo carga el admin a mano desde el panel). **Solo el admin puede crear `particular`**: las reglas lo exigen y `tests/firestore.rules.test.ts` lo prueba. Si cambiás las reglas, desplegá junto con la tienda (`npm run deploy` hace las dos cosas).
 3. **La lógica de negocio va en funciones puras** (`src/shared/order-logic.ts`, `src/shared/report.ts`) con pruebas en `src/shared/logic.test.ts`.
 4. **Las fotos se guardan como data URL dentro de Firestore** (límite 1 MB por documento). Comprimir siempre con `compressImage()` de `src/admin/image.ts`.
 5. **Tipos compartidos** en `src/shared/types.ts`. Los campos nuevos de `Settings` llevan valor por defecto en `src/shared/seed.ts` (`seedSettings`).

@@ -49,6 +49,11 @@ export interface Repo {
   watchOrders(callback: (orders: Order[]) => void, onError?: (error: Error) => void): () => void;
   watchOrder(id: string, callback: (order: Order | null) => void): () => void;
   listOrdersSince(from: Date): Promise<Order[]>;
+  /**
+   * Lo que necesita la pestaña Ventas desde una fecha: los pedidos hechos desde entonces, los COBRADOS
+   * desde entonces (aunque se hayan hecho antes) y todos los que siguen sin cobrar, de cualquier fecha.
+   */
+  listOrdersForReport(from: Date): Promise<Order[]>;
   /** Cambia el estado y ajusta el stock (descuenta al confirmar, devuelve al cancelar). */
   setOrderStatus(id: string, status: OrderStatus): Promise<void>;
   updateOrder(id: string, changes: { paid?: boolean; paymentMethod?: PaymentMethod }): Promise<void>;

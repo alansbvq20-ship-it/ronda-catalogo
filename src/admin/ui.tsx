@@ -48,7 +48,7 @@ export function timeAgo(iso: string) {
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`border border-oro/25 bg-panel p-4 ${className}`}>{children}</div>;
+  return <div className={`min-w-0 border border-oro/25 bg-panel p-4 ${className}`}>{children}</div>;
 }
 
 export function PageTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {

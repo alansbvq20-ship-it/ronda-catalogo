@@ -239,6 +239,23 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
       return (await getDocs(q)).docs.map(toOrder);
     },
 
+    async listOrdersForReport(from) {
+      // Son tres consultas simples (cada una usa el índice automático de su campo, sin índices nuevos)
+      const stamp = Timestamp.fromDate(from);
+      try {
+        const [created, paid, unpaid] = await Promise.all([
+          getDocs(query(ordersCol, where("createdAt", ">=", stamp), orderBy("createdAt", "desc"))),
+          getDocs(query(ordersCol, where("paidAt", ">=", stamp), orderBy("paidAt", "desc"))),
+          getDocs(query(ordersCol, where("paid", "==", false))),
+        ]);
+        const byId = new Map<string, Order>();
+        for (const snap of [...created.docs, ...paid.docs, ...unpaid.docs]) byId.set(snap.id, toOrder(snap));
+        return [...byId.values()].sort((a, b) => b.number - a.number);
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+
     async setOrderStatus(id, status) {
       try {
         await runTransaction(db, async (tx) => {

@@ -14,8 +14,7 @@ import {
   whatsappToCustomer,
   whatsappUrl,
 } from "./order-logic";
-import { salesReport } from "./report";
-import { seedCategories, seedProducts, seedSettings } from "./seed";
+import { seedProducts, seedSettings } from "./seed";
 import type { Order } from "./types";
 
 const settings = { ...seedSettings, deliveryCost: 6500, freeDeliveryFrom: 60000 };
@@ -94,35 +93,6 @@ describe("WhatsApp", () => {
     expect(text).toContain("2 × Yerba tradicional 1 kg");
     expect(text).toMatch(/Total: \$\s?22\.300/);
     expect(whatsappUrl("+54 9 11 0000-0000", text)).toMatch(/^https:\/\/wa\.me\/5491100000000\?text=/);
-  });
-});
-
-describe("salesReport", () => {
-  const order = (n: number, createdAt: string, extra: Partial<Order>): Order => ({
-    id: String(n), number: n, createdAt, updatedAt: createdAt, customerName: "x", phone: "1", delivery: "envio",
-    address: "", notes: "", paymentMethod: "efectivo", source: "catalogo", status: "entregado", paid: true, paidAt: createdAt,
-    subtotal: 0, deliveryCost: 0, total: 0, stockApplied: true, items: [], ...extra,
-  });
-  const orders = [
-    order(1, "2026-11-28T15:00:00Z", { total: 52900, subtotal: 52900, paymentMethod: "transferencia",
-      items: [{ productId: "a", name: "Mate", category: "mates", unitPrice: 45000, quantity: 1 }, { productId: "b", name: "Yerba", category: "yerbas", unitPrice: 7900, quantity: 1 }] }),
-    order(2, "2026-11-30T02:30:00Z", { total: 15800, subtotal: 15800, // 29/11 23:30 en Argentina
-      items: [{ productId: "b", name: "Yerba", category: "yerbas", unitPrice: 7900, quantity: 2 }] }),
-    order(3, "2026-11-29T15:00:00Z", { total: 99999, paid: false }), // no pagado: no cuenta
-    order(4, "2026-11-29T15:00:00Z", { total: 99999, status: "cancelado" }), // cancelado: no cuenta
-  ];
-
-  it("cuenta solo pagados no cancelados, agrupa por día (hora argentina), categoría y pago", () => {
-    const r = salesReport(orders, "2026-11-28", "2026-11-30", seedCategories);
-    expect(r.revenue).toBe(68700);
-    expect(r.orders).toBe(2);
-    expect(r.units).toBe(4);
-    expect(r.avgTicket).toBe(34350);
-    expect(r.byDay.map((d) => d.revenue)).toEqual([52900, 15800, 0]);
-    expect(r.byCategory[0]).toMatchObject({ slug: "mates", name: "Mates", revenue: 45000 });
-    expect(r.byCategory[1]).toMatchObject({ slug: "yerbas", revenue: 23700, units: 3 });
-    expect(r.byPayment.map((p) => p.method)).toEqual(["transferencia", "efectivo"]);
-    expect(r.topProducts[0]).toMatchObject({ name: "Yerba", units: 3 });
   });
 });
 

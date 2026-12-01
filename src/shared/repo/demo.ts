@@ -144,6 +144,11 @@ export function createDemoRepo(): Repo {
         .orders.filter((o) => new Date(o.createdAt) >= from)
         .sort(newest);
     },
+    async listOrdersForReport(from) {
+      return load()
+        .orders.filter((o) => new Date(o.createdAt) >= from || (o.paidAt !== null && new Date(o.paidAt) >= from) || !o.paid)
+        .sort(newest);
+    },
     async setOrderStatus(id, status) {
       const db = load();
       const order = db.orders.find((o) => o.id === id);

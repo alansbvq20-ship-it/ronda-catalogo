@@ -4,7 +4,7 @@ import { formatARS } from "../../shared/format";
 import { ProductImage } from "../../shared/product-image";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
-import { ProductCard } from "../product-card";
+import { ProductRow, Stepper } from "../product-card";
 import { NotFound } from "./not-found";
 
 // Ficha de producto. El link /p/<slug> lo podés compartir en Instagram.
@@ -24,55 +24,44 @@ export function ProductPage() {
   const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-4 sm:py-6">
-      <nav className="flex flex-wrap gap-x-1 text-sm text-black/60">
-        <Link to="/" className="hover:underline">
+    <div className="mx-auto max-w-5xl px-5 py-5 sm:py-8">
+      <nav className="flex flex-wrap gap-x-2 text-xs font-medium uppercase tracking-[0.15em] text-crema/75">
+        <Link to="/" className="py-2 hover:text-oro">
           Inicio
         </Link>
         {category && (
           <>
-            {" / "}
-            <Link to={`/?c=${category.slug}`} className="hover:underline">
+            <span className="py-2 text-oro/60">/</span>
+            <Link to={`/?c=${category.slug}`} className="py-2 hover:text-oro">
               {category.name}
             </Link>
           </>
         )}
       </nav>
 
-      <div className="mt-4 grid gap-8 md:grid-cols-2 md:gap-12">
-        <div className="animate-fade-up overflow-hidden rounded-[2rem] bg-white shadow-sm ring-1 ring-black/5">
+      <div className="mt-3 grid gap-8 md:grid-cols-2 md:gap-12">
+        <div className="animate-fade-up min-w-0 border border-oro/25">
           <ProductImage name={product.name} category={product.category} image={product.image} className="aspect-square w-full" />
         </div>
 
-        <div className="flex flex-col gap-4 md:pt-6">
-          {category && <p className="text-xs font-semibold uppercase tracking-[0.2em] text-calabaza-600">{category.name}</p>}
-          <h1 className="break-words font-display text-3xl leading-tight sm:text-5xl">{product.name}</h1>
-          <p className="text-2xl font-semibold text-yerba-900 sm:text-3xl">{formatARS(product.price)}</p>
-          {product.description && <p className="text-base leading-relaxed text-black/70 sm:text-lg">{product.description}</p>}
+        <div className="flex min-w-0 flex-col gap-4 md:pt-4">
+          {category && <p className="text-xs font-medium uppercase tracking-[0.2em] text-oro">{category.name}</p>}
+          <h1 className="break-words font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">{product.name}</h1>
+          <p className="text-2xl font-medium text-oro">{formatARS(product.price)}</p>
+          <div className="h-px bg-oro/30" />
+          {product.description && <p className="text-base leading-relaxed text-crema/80 sm:text-lg">{product.description}</p>}
 
           {product.stock === 0 ? (
-            <p className="rounded-xl bg-black/5 px-4 py-3 text-center text-sm">Sin stock por ahora.</p>
+            <p className="border border-oro/30 px-4 py-3 text-center text-sm text-crema/80">Sin stock por ahora.</p>
           ) : (
             <div className="flex items-stretch gap-3">
-              <div className="flex shrink-0 items-center rounded-full ring-1 ring-black/15">
-                <button
-                  className="h-12 w-11 text-lg disabled:opacity-30"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  disabled={quantity <= 1}
-                  aria-label="Restar uno"
-                >
-                  −
-                </button>
-                <span className="w-5 text-center tabular-nums">{quantity}</span>
-                <button
-                  className="h-12 w-11 text-lg disabled:opacity-30"
-                  onClick={() => setQuantity((q) => Math.min(available, q + 1))}
-                  disabled={quantity >= available}
-                  aria-label="Sumar uno"
-                >
-                  +
-                </button>
-              </div>
+              <Stepper
+                quantity={quantity}
+                name={product.name}
+                onMinus={() => setQuantity((q) => Math.max(1, q - 1))}
+                onPlus={() => setQuantity((q) => Math.min(available, q + 1))}
+                plusDisabled={quantity >= available}
+              />
               <button
                 disabled={available === 0}
                 onClick={() => {
@@ -90,7 +79,7 @@ export function ProductPage() {
                   setAdded(true);
                   setQuantity(1);
                 }}
-                className="min-h-12 min-w-0 flex-1 rounded-full bg-yerba-700 px-4 py-3 font-semibold text-white shadow-lg transition hover:bg-yerba-900 active:scale-[0.98] disabled:bg-black/10 disabled:text-black/40 disabled:shadow-none"
+                className="btn-oro min-h-11 min-w-0 flex-1 px-3"
               >
                 {available === 0 ? "Ya tenés todo el stock" : "Agregar al pedido"}
               </button>
@@ -98,32 +87,40 @@ export function ProductPage() {
           )}
 
           {added && (
-            <p className="text-sm text-yerba-700">
+            <p className="text-sm text-oro">
               ¡Agregado!{" "}
-              <Link to="/carrito" className="font-medium underline">
+              <Link to="/carrito" className="font-semibold underline underline-offset-4">
                 Ver mi pedido
               </Link>{" "}
               o seguí mirando.
             </p>
           )}
           {product.stock !== null && product.stock > 0 && product.stock <= 3 && (
-            <p className="text-sm text-calabaza-600">¡Quedan solo {product.stock}!</p>
+            <p className="text-sm text-oro">¡Quedan solo {product.stock}!</p>
           )}
         </div>
       </div>
 
-      <ul className="mt-8 grid gap-3 rounded-3xl bg-white p-5 text-sm text-black/70 ring-1 ring-black/5 sm:grid-cols-3">
-        <li>✓ Elegís y nos mandás el pedido por WhatsApp</li>
-        <li>✓ Pagás en efectivo, transferencia o Mercado Pago</li>
-        <li>✓ {settings.freeDeliveryFrom ? `Envío gratis desde ${formatARS(settings.freeDeliveryFrom)}` : "Envío o retiro, como prefieras"}</li>
+      <ul className="mt-10 grid gap-3 border border-oro/20 p-5 text-sm text-crema/80 sm:grid-cols-3">
+        <li>
+          <span className="text-oro">✓</span> Elegís y nos mandás el pedido por WhatsApp
+        </li>
+        <li>
+          <span className="text-oro">✓</span> Pagás en efectivo, transferencia o Mercado Pago
+        </li>
+        <li>
+          <span className="text-oro">✓</span>{" "}
+          {settings.freeDeliveryFrom ? `Envío gratis desde ${formatARS(settings.freeDeliveryFrom)}` : "Envío o retiro, como prefieras"}
+        </li>
       </ul>
 
       {related.length > 0 && (
-        <section className="mt-10 sm:mt-14">
-          <h2 className="font-display text-2xl sm:text-3xl">También te puede gustar</h2>
-          <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 sm:mt-5 sm:gap-x-4 sm:gap-y-7 md:grid-cols-4">
+        <section className="mx-auto mt-12 max-w-3xl">
+          <h2 className="font-display text-[30px] font-semibold leading-none text-oro">También te puede gustar</h2>
+          <div className="mt-3 h-px bg-oro/30" />
+          <div>
             {related.map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <ProductRow key={p.id} product={p} />
             ))}
           </div>
         </section>

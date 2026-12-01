@@ -1,0 +1,139 @@
+@import "tailwindcss";
+@import "@fontsource-variable/cormorant-garamond";
+@import "@fontsource-variable/jost";
+
+/*
+  Estilo de la TIENDA: oscuro y elegante. Es un archivo aparte de shared/styles.css
+  para no cambiar el aspecto del panel (src/admin), que sigue usando la paleta verde.
+  - noche: fondo   - crema: texto principal   - oro: acento
+*/
+@theme {
+  --color-noche: #0a0908;
+  --color-panel: #14110e; /* superficies un escalón más claras que el fondo */
+  --color-crema: #f1e9d8;
+  --color-oro: #c9a66b;
+
+  --font-sans: "Jost Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cormorant Garamond Variable", ui-serif, Georgia, serif;
+}
+
+html {
+  color-scheme: dark;
+  background: var(--color-noche);
+}
+body {
+  background: var(--color-noche);
+  color: var(--color-crema);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+::selection {
+  background: var(--color-oro);
+  color: var(--color-noche);
+}
+:focus-visible {
+  outline: 2px solid var(--color-oro);
+  outline-offset: 2px;
+}
+
+/* Evita que los campos de formulario desborden en pantallas angostas */
+label,
+input,
+select,
+textarea {
+  min-width: 0;
+}
+
+@layer components {
+  /* Botón principal: transparente, borde dorado fino, texto dorado en mayúsculas.
+     Al pasar el mouse (o al tocar) se llena de dorado. */
+  .btn-oro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1.5rem;
+    border: 1px solid var(--color-oro);
+    background: transparent;
+    color: var(--color-oro);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .btn-oro:active,
+  .btn-oro[data-on="true"] {
+    background: var(--color-oro);
+    color: var(--color-noche);
+  }
+  @media (hover: hover) {
+    .btn-oro:hover:not(:disabled) {
+      background: var(--color-oro);
+      color: var(--color-noche);
+    }
+  }
+  .btn-oro:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Campos de formulario: fondo oscuro y borde dorado fino */
+  .campo {
+    width: 100%;
+    border: 1px solid color-mix(in srgb, var(--color-oro) 45%, transparent);
+    background: var(--color-noche);
+    color: var(--color-crema);
+    padding: 0.75rem 1rem;
+    font-size: 16px; /* 16px evita el zoom automático de iOS */
+    border-radius: 0;
+    outline: none;
+  }
+  .campo::placeholder {
+    color: color-mix(in srgb, var(--color-crema) 55%, transparent);
+  }
+  .campo:focus {
+    border-color: var(--color-oro);
+    box-shadow: 0 0 0 1px var(--color-oro);
+  }
+
+  /* Texto de etiqueta: mayúsculas chicas con letras espaciadas */
+  .etiqueta {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+}
+
+/* ---------- Animaciones ---------- */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 16px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.animate-fade-up { animation: fade-up 0.5s ease-out both; }
+.animate-pop { animation: pop 0.35s ease-out; }
+.animate-toast { animation: toast-in 0.25s ease-out both; }
+.animate-fade-in { animation: fade-in 0.2s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  .animate-fade-up, .animate-pop, .animate-toast, .animate-fade-in { animation: none; }
+}

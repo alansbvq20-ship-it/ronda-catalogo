@@ -26,15 +26,15 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   });
 
   if (loading) {
-    return <div className="grid min-h-dvh place-items-center text-black/50">Cargando catálogo…</div>;
+    return <div className="grid min-h-dvh place-items-center bg-noche text-sm uppercase tracking-[0.2em] text-crema/70">Cargando catálogo…</div>;
   }
   if (error || !data) {
     return (
-      <div className="grid min-h-dvh place-items-center p-6 text-center">
+      <div className="grid min-h-dvh place-items-center bg-noche p-6 text-center text-crema">
         <div>
-          <p className="font-display text-2xl">No pudimos cargar el catálogo</p>
-          <p className="mt-2 text-sm text-black/60">{error?.message}</p>
-          <button onClick={reload} className="mt-4 rounded-full bg-yerba-700 px-5 py-2 text-white">
+          <p className="font-display text-3xl font-semibold">No pudimos cargar el catálogo</p>
+          <p className="mt-2 text-sm text-crema/70">{error?.message}</p>
+          <button onClick={reload} className="btn-oro mt-6">
             Reintentar
           </button>
         </div>

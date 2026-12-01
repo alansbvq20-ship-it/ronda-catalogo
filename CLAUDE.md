@@ -22,7 +22,7 @@ React 19 + Vite 8 + TypeScript + Tailwind CSS 4 + React Router 8 + Firebase 13 (
 3. **La lógica de negocio va en funciones puras** (`src/shared/order-logic.ts`, `src/shared/report.ts`) con pruebas en `src/shared/logic.test.ts`.
 4. **Las fotos se guardan como data URL dentro de Firestore** (límite 1 MB por documento). Comprimir siempre con `compressImage()` de `src/admin/image.ts`.
 5. **Tipos compartidos** en `src/shared/types.ts`. Los campos nuevos de `Settings` llevan valor por defecto en `src/shared/seed.ts` (`seedSettings`).
-6. **Estilo:** Tailwind, con la paleta definida en `src/shared/styles.css` (`yerba-*`, `calabaza-*`, `crema`, `tinta`), `font-display` (Fraunces) para títulos y diseño mobile-first (la mayoría entra desde el celular).
+6. **Estilo:** la **tienda** es oscura y elegante (`src/tienda/tienda.css`): `noche` (fondo #0A0908), `crema` (texto), `oro` (acento #C9A66B), `font-display` = Cormorant Garamond y `font-sans` = Jost; esquinas rectas y botones `btn-oro`. El **panel** sigue con la paleta verde de `src/shared/styles.css` (`yerba-*`, `calabaza-*`). No mezclar: cada entrada importa su propio CSS. Diseño mobile-first (360 a 430 px), sin scroll horizontal.
 7. **React:** un `useEffect` nunca devuelve un valor que no sea una función de limpieza. Escribirlo con llaves: `useEffect(() => { ... }, [])`. Para formularios, usar `onSubmit` con `e.preventDefault()`, no `action={fn}`, porque `action` resetea los campos si hay error.
 8. Precios en **pesos enteros** (sin centavos). Fechas en hora de Argentina (`America/Argentina/Buenos_Aires`).
 

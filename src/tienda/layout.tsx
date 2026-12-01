@@ -6,6 +6,9 @@ import { useCart } from "./cart";
 import { useCatalog } from "./catalog";
 import { BagIcon, CheckIcon, InstagramIcon } from "./icons";
 
+// Frase que va debajo del nombre de la tienda.
+const TAGLINE = "Mates, yerbas y accesorios seleccionados";
+
 export function Layout() {
   const { settings } = useCatalog();
   const { count, subtotal } = useCart();
@@ -34,58 +37,61 @@ export function Layout() {
   const whatsappLink = settings.whatsappNumber ? `https://wa.me/${settings.whatsappNumber}` : null;
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-noche text-crema">
       {repo.mode === "demo" && (
-        <div className="bg-amber-100 px-4 py-1 text-center text-xs text-amber-900">
+        <div className="bg-oro/15 px-4 py-1 text-center text-xs text-oro">
           Modo demo: los pedidos se guardan en este navegador.
         </div>
       )}
       {!settings.storeOpen ? (
-        <div className="bg-calabaza-600 px-4 py-2 text-center text-sm font-medium text-white">
+        <div className="border-b border-oro bg-oro/10 px-4 py-2.5 text-center text-sm text-crema">
           {settings.closedMessage} Podés mirar el catálogo, pero por ahora no tomamos pedidos.
         </div>
       ) : (
         settings.announcement && (
-          <div className="bg-yerba-900 px-4 py-2 text-center text-xs font-medium tracking-wide text-crema/90">
+          <div className="border-b border-oro/20 px-4 py-2 text-center text-xs uppercase tracking-[0.18em] text-crema/80">
             {settings.announcement}
           </div>
         )
       )}
 
-      <header className="sticky top-0 z-30 border-b border-black/5 bg-crema/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5">
-            {settings.logo && <img src={settings.logo} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />}
-            <span className="truncate font-display text-2xl font-semibold tracking-tight text-yerba-900">
-              {settings.storeName}
-              <span className="text-calabaza-600">.</span>
-            </span>
-          </Link>
-          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-            {settings.instagram && (
-              <a
-                href={`https://instagram.com/${settings.instagram}`}
-                target="_blank"
-                rel="noreferrer"
-                className="grid h-11 w-11 place-items-center rounded-full text-yerba-900 hover:bg-black/5"
-                aria-label="Instagram"
-              >
-                <InstagramIcon />
-              </a>
-            )}
-            <Link
-              key={bump}
-              to="/carrito"
-              className={`flex min-h-11 items-center gap-2 rounded-full bg-yerba-700 py-2 pl-3.5 pr-4 text-sm font-medium text-white shadow-sm hover:bg-yerba-900 ${bump ? "animate-pop" : ""}`}
+      <header className="border-b border-oro/20 px-4 pb-7 text-center">
+        {/* Accesos arriba a la derecha */}
+        <div className="mx-auto flex max-w-6xl items-center justify-end gap-1 py-1">
+          {settings.instagram && (
+            <a
+              href={`https://instagram.com/${settings.instagram}`}
+              target="_blank"
+              rel="noreferrer"
+              className="grid h-11 w-11 place-items-center text-oro"
+              aria-label="Instagram"
             >
-              <BagIcon />
-              <span className="hidden sm:inline">Mi pedido</span>
-              {count > 0 && (
-                <span className="min-w-5 rounded-full bg-crema px-1.5 text-center text-xs font-semibold text-yerba-900">{count}</span>
-              )}
-            </Link>
-          </div>
+              <InstagramIcon />
+            </a>
+          )}
+          <Link
+            key={bump}
+            to="/carrito"
+            className={`flex min-h-11 items-center gap-2 px-3 text-xs font-semibold uppercase tracking-[0.15em] text-oro ${bump ? "animate-pop" : ""}`}
+          >
+            <BagIcon />
+            Mi pedido
+            {count > 0 && <span className="border border-oro px-1.5 tabular-nums">{count}</span>}
+          </Link>
         </div>
+
+        <Link to="/" className="mt-2 inline-block max-w-full">
+          {settings.logo && <img src={settings.logo} alt="" className="mx-auto mb-3 h-16 w-16 object-cover" />}
+          <span className="block break-words pl-[0.3em] font-display text-4xl font-semibold uppercase leading-none tracking-[0.3em] text-crema sm:text-5xl">
+            {settings.storeName}
+          </span>
+        </Link>
+        <p className="mt-4 text-xs font-medium uppercase tracking-[0.2em] text-crema/75">{TAGLINE}</p>
+        {settings.freeDeliveryFrom > 0 && (
+          <p className="mt-2 text-xs font-medium uppercase tracking-[0.2em] text-oro">
+            Envío sin cargo desde {formatARS(settings.freeDeliveryFrom)}
+          </p>
+        )}
       </header>
 
       <main className="flex-1">
@@ -94,61 +100,64 @@ export function Layout() {
 
       {/* Barra fija abajo en el celular cuando hay productos en el pedido */}
       {count > 0 && pathname !== "/carrito" && (
-        <div className="sticky bottom-0 z-20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+        <div className="sticky bottom-0 z-30 border-t border-oro bg-noche pb-[env(safe-area-inset-bottom)] sm:hidden">
           <Link
             to="/carrito"
-            className="flex items-center justify-between rounded-full bg-yerba-900 px-5 py-3.5 font-medium text-white shadow-xl"
+            className="flex min-h-14 items-center justify-center text-xs font-semibold uppercase tracking-[1.5px] text-oro active:bg-oro active:text-noche"
           >
-            <span className="flex items-center gap-2">
-              <BagIcon /> Ver mi pedido ({count})
-            </span>
-            <span className="tabular-nums">{formatARS(subtotal)}</span>
+            Ver pedido · <span className="ml-1 tabular-nums">{formatARS(subtotal)}</span>
           </Link>
         </div>
       )}
 
       {/* Cartelito de "agregado" */}
       {added && (
-        <div className="animate-toast fixed bottom-24 left-1/2 z-40 flex w-[min(92vw,26rem)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-white p-3 pr-4 shadow-2xl ring-1 ring-black/5 sm:bottom-8">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-yerba-700 text-white">
+        <div className="animate-toast fixed bottom-20 left-1/2 z-40 flex w-[min(92vw,26rem)] -translate-x-1/2 items-center gap-3 border border-oro/60 bg-panel p-3 pr-4 shadow-2xl sm:bottom-8">
+          <span className="grid h-9 w-9 shrink-0 place-items-center border border-oro text-oro">
             <CheckIcon />
           </span>
           <p className="min-w-0 flex-1 truncate text-sm">
-            Agregaste <strong>{added}</strong>
+            Agregaste <strong className="font-semibold">{added}</strong>
           </p>
-          <Link to="/carrito" className="shrink-0 text-sm font-semibold text-yerba-700" onClick={() => setAdded(null)}>
+          <Link
+            to="/carrito"
+            className="shrink-0 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-oro"
+            onClick={() => setAdded(null)}
+          >
             Ver pedido
           </Link>
         </div>
       )}
 
-      <footer className="mt-12 bg-yerba-900 sm:mt-20 text-yerba-100">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3">
+      <footer className="mt-12 border-t border-oro/20 sm:mt-20">
+        <div className="mx-auto grid max-w-5xl gap-8 px-5 py-12 text-center sm:grid-cols-3 sm:text-left">
           <div>
-            <p className="font-display text-3xl text-white">
-              {settings.storeName}
-              <span className="text-calabaza-400">.</span>
-            </p>
-            <p className="mt-2 max-w-xs text-sm opacity-80">{settings.heroSubtitle}</p>
+            <p className="font-display text-3xl font-semibold uppercase tracking-[0.2em] text-crema">{settings.storeName}</p>
+            <p className="mx-auto mt-3 max-w-xs text-sm text-crema/70 sm:mx-0">{settings.heroSubtitle}</p>
           </div>
           <div className="text-sm">
-            <p className="font-semibold text-white">Cómo comprar</p>
-            <ol className="mt-2 space-y-1 opacity-80">
+            <p className="font-display text-xl font-semibold text-oro">Cómo comprar</p>
+            <ol className="mt-2 space-y-1 text-crema/75">
               <li>1. Elegí tus productos</li>
               <li>2. Completá tus datos</li>
               <li>3. Enviá el pedido por WhatsApp</li>
             </ol>
           </div>
           <div className="text-sm">
-            <p className="font-semibold text-white">Contacto</p>
-            <div className="mt-2 flex flex-col gap-1 opacity-80">
+            <p className="font-display text-xl font-semibold text-oro">Contacto</p>
+            <div className="mt-2 flex flex-col gap-1 text-crema/75">
               {whatsappLink && (
-                <a href={whatsappLink} target="_blank" rel="noreferrer" className="hover:underline">
+                <a href={whatsappLink} target="_blank" rel="noreferrer" className="py-1 underline-offset-4 hover:underline">
                   WhatsApp
                 </a>
               )}
               {settings.instagram && (
-                <a href={`https://instagram.com/${settings.instagram}`} target="_blank" rel="noreferrer" className="hover:underline">
+                <a
+                  href={`https://instagram.com/${settings.instagram}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="py-1 underline-offset-4 hover:underline"
+                >
                   @{settings.instagram}
                 </a>
               )}
@@ -156,10 +165,12 @@ export function Layout() {
             </div>
           </div>
         </div>
-        <p className="border-t border-white/10 py-4 text-center text-xs opacity-50">
-          © {new Date().getFullYear()} {settings.storeName}
+        <p className="border-t border-oro/15 py-4 text-center text-xs text-crema/60">
+          © {YEAR} {settings.storeName}
         </p>
       </footer>
     </div>
   );
 }
+
+const YEAR = new Date().getFullYear();

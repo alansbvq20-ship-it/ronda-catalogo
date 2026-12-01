@@ -7,9 +7,9 @@ import { repo } from "../../shared/repo";
 import { PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
+import { Stepper } from "../product-card";
 
-const input =
-  "w-full rounded-xl bg-white px-4 py-3 ring-1 ring-black/15 outline-none focus:ring-2 focus:ring-yerba-500";
+const input = "campo";
 
 // Recordamos nombre y teléfono para la próxima compra (solo en este celular).
 const CUSTOMER_KEY = "ronda-cliente";
@@ -35,20 +35,17 @@ export function CartPage() {
   if (sent) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <p className="text-sm font-medium uppercase tracking-widest text-calabaza-600">Pedido #{sent.number}</p>
-        <h1 className="mt-2 font-display text-3xl">¡Ya casi está!</h1>
-        <p className="mt-3 text-black/70">
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-oro">Pedido #{sent.number}</p>
+        <h1 className="mt-2 font-display text-4xl font-semibold">¡Ya casi está!</h1>
+        <p className="mt-3 text-crema/80">
           Te abrimos WhatsApp con el pedido escrito. <strong>Tocá enviar</strong> para que nos llegue y te confirmamos
           por ahí.
         </p>
-        <a
-          href={sent.url}
-          className="mt-8 inline-flex items-center gap-2 rounded-full bg-green-600 px-6 py-3 font-medium text-white hover:bg-green-700"
-        >
+        <a href={sent.url} className="btn-oro mt-8">
           Abrir WhatsApp
         </a>
         <p className="mt-6">
-          <Link to="/" className="text-sm text-yerba-700 underline">
+          <Link to="/" className="inline-block py-2 text-sm text-oro underline underline-offset-4">
             Volver al catálogo
           </Link>
         </p>
@@ -61,9 +58,9 @@ export function CartPage() {
   if (items.length === 0) {
     return (
       <div className="mx-auto max-w-md px-4 py-20 text-center">
-        <h1 className="font-display text-3xl">Tu pedido está vacío</h1>
-        <p className="mt-2 text-black/60">Elegí lo que quieras del catálogo.</p>
-        <Link to="/" className="mt-6 inline-block rounded-full bg-yerba-700 px-6 py-3 font-medium text-white">
+        <h1 className="font-display text-4xl font-semibold">Tu pedido está vacío</h1>
+        <p className="mt-2 text-crema/75">Elegí lo que quieras del catálogo.</p>
+        <Link to="/" className="btn-oro mt-8">
           Ver el catálogo
         </Link>
       </div>
@@ -121,83 +118,73 @@ export function CartPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-5 sm:py-6">
-      <h1 className="font-display text-2xl sm:text-3xl">Mi pedido</h1>
+      <h1 className="font-display text-4xl font-semibold text-oro">Mi pedido</h1>
+      <div className="mt-3 h-px bg-oro/30" />
 
       <div className="mt-6 grid gap-8 md:grid-cols-[3fr_2fr]">
         {/* Productos */}
-        <ul className="h-fit min-w-0 divide-y divide-black/10 rounded-2xl bg-white ring-1 ring-black/5">
+        <ul className="h-fit min-w-0 divide-y divide-oro/15 border border-oro/20">
           {items.map((item) => (
             <li key={item.productId} className="flex items-center gap-3 p-3">
-              <Link to={`/p/${item.slug}`} className="w-16 shrink-0 overflow-hidden rounded-xl">
+              <Link to={`/p/${item.slug}`} className="w-16 shrink-0 overflow-hidden border border-oro/25">
                 <ProductImage name={item.name} category={item.category} image={item.image} className="aspect-square w-full" />
               </Link>
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 break-words font-medium leading-snug">{item.name}</p>
-                <p className="text-sm text-black/60">{formatARS(item.price)}</p>
-                <button onClick={() => remove(item.productId)} className="-ml-1 py-2.5 pl-1 pr-3 text-xs text-calabaza-600 hover:underline">
+                <p className="line-clamp-2 break-words font-display text-lg font-semibold leading-tight">{item.name}</p>
+                <p className="text-sm text-crema/75">{formatARS(item.price)}</p>
+                <button onClick={() => remove(item.productId)} className="-ml-1 py-2.5 pl-1 pr-3 text-xs uppercase tracking-[0.15em] text-crema/70 underline-offset-4 hover:text-oro hover:underline">
                   Quitar
                 </button>
               </div>
-              <div className="flex shrink-0 items-center rounded-full ring-1 ring-black/15">
-                <button
-                  className="h-11 w-10 disabled:opacity-30"
-                  onClick={() => setQuantity(item.productId, item.quantity - 1)}
-                  disabled={item.quantity <= 1}
-                  aria-label={`Restar uno de ${item.name}`}
-                >
-                  −
-                </button>
-                <span className="w-4 text-center text-sm tabular-nums">{item.quantity}</span>
-                <button
-                  className="h-11 w-10"
-                  onClick={() => setQuantity(item.productId, item.quantity + 1)}
-                  aria-label={`Sumar uno de ${item.name}`}
-                >
-                  +
-                </button>
-              </div>
+              <Stepper
+                quantity={item.quantity}
+                name={item.name}
+                onMinus={() => setQuantity(item.productId, item.quantity - 1)}
+                onPlus={() => setQuantity(item.productId, item.quantity + 1)}
+                minusDisabled={item.quantity <= 1}
+              />
             </li>
           ))}
         </ul>
 
         {/* Datos y envío */}
-        <form onSubmit={(e) => { e.preventDefault(); void send(new FormData(e.currentTarget)); }} className="grid h-fit min-w-0 gap-5 rounded-2xl bg-white p-4 sm:p-5 ring-1 ring-black/5">
+        <form onSubmit={(e) => { e.preventDefault(); void send(new FormData(e.currentTarget)); }} className="grid h-fit min-w-0 gap-5 border border-oro/20 bg-panel p-4 sm:p-5">
           {/* Campo trampa anti-robots: invisible para las personas */}
           <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
 
           <fieldset className="grid gap-3">
-            <legend className="mb-2 font-semibold">Tus datos</legend>
+            <legend className="mb-2 font-display text-2xl font-semibold text-oro">Tus datos</legend>
             <input name="name" defaultValue={customer.name} placeholder="Nombre y apellido" autoComplete="name" required className={input} />
             <input name="phone" defaultValue={customer.phone} type="tel" placeholder="Teléfono / WhatsApp" autoComplete="tel" required className={input} />
           </fieldset>
 
           <fieldset className="grid gap-2">
-            <legend className="mb-2 font-semibold">¿Cómo lo recibís?</legend>
+            <legend className="mb-2 font-display text-2xl font-semibold text-oro">¿Cómo lo recibís?</legend>
             {(["envio", "retiro"] as const).map((value) => (
               <label
                 key={value}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1 ${delivery === value ? "ring-2 ring-yerba-500" : "ring-black/15"}`}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 border p-3 ${delivery === value ? "border-oro bg-oro/10" : "border-oro/30"}`}
               >
-                <input type="radio" name="delivery" checked={delivery === value} onChange={() => setDelivery(value)} className="accent-yerba-700" />
+                <input type="radio" name="delivery" checked={delivery === value} onChange={() => setDelivery(value)} className="h-4 w-4 accent-[#c9a66b]" />
                 <span className="text-sm font-medium">{value === "envio" ? "Envío a domicilio" : "Retiro"}</span>
               </label>
             ))}
             {delivery === "envio" ? (
               <input name="address" defaultValue={customer.address} placeholder="Dirección y localidad" autoComplete="street-address" required className={`${input} mt-1`} />
             ) : (
-              settings.pickupInfo && <p className="text-sm text-black/60">{settings.pickupInfo}</p>
+              settings.pickupInfo && <p className="text-sm text-crema/75">{settings.pickupInfo}</p>
             )}
           </fieldset>
 
           <fieldset className="grid gap-2">
-            <legend className="mb-2 font-semibold">¿Cómo pagás?</legend>
+            <legend className="mb-2 font-display text-2xl font-semibold text-oro">¿Cómo pagás?</legend>
             <div className="flex flex-wrap gap-2">
               {PAYMENT_METHODS.map((m) => (
                 <button
                   type="button"
                   key={m}
                   onClick={() => setPayment(m)}
-                  className={`min-h-11 rounded-full px-4 py-2.5 text-sm ring-1 ${payment === m ? "bg-yerba-700 text-white ring-yerba-700" : "ring-black/15"}`}
+                  className={`min-h-11 border px-4 py-2.5 text-sm ${payment === m ? "border-oro bg-oro font-semibold text-noche" : "border-oro/40 text-crema"}`}
                 >
                   {PAYMENT_LABEL[m]}
                 </button>
@@ -207,7 +194,7 @@ export function CartPage() {
 
           <textarea name="notes" placeholder="¿Algo más? (opcional)" rows={2} className={input} />
 
-          <dl className="grid gap-1 border-t border-black/10 pt-4 text-sm">
+          <dl className="grid gap-1 border-t border-oro/25 pt-4 text-sm text-crema/85">
             <div className="flex justify-between">
               <dt>Productos</dt>
               <dd className="tabular-nums">{formatARS(subtotal)}</dd>
@@ -218,17 +205,17 @@ export function CartPage() {
                 <dd className="tabular-nums">{shipping > 0 ? formatARS(shipping) : settings.deliveryCost > 0 ? "Gratis" : "A coordinar"}</dd>
               </div>
             )}
-            <div className="flex justify-between pt-1 text-lg font-semibold">
+            <div className="flex items-baseline justify-between pt-2 font-display text-3xl font-semibold text-oro">
               <dt>Total</dt>
               <dd className="tabular-nums">{formatARS(subtotal + shipping)}</dd>
             </div>
             {delivery === "envio" && missingForFree > 0 && shipping > 0 && (
-              <p className="text-xs text-black/50">Te faltan {formatARS(missingForFree)} para el envío gratis.</p>
+              <p className="text-sm text-oro">Te faltan {formatARS(missingForFree)} para el envío gratis.</p>
             )}
           </dl>
 
           {error && (
-            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+            <p role="alert" className="border border-red-400/60 bg-red-950/40 p-3 text-sm text-red-200">
               {error}
             </p>
           )}
@@ -236,11 +223,11 @@ export function CartPage() {
           <button
             type="submit"
             disabled={sending || !settings.storeOpen}
-            className="min-h-12 rounded-full bg-green-600 px-6 py-3.5 font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+            className="btn-oro min-h-12 w-full"
           >
             {!settings.storeOpen ? "La tienda está en pausa" : sending ? "Enviando…" : "Enviar pedido por WhatsApp"}
           </button>
-          <p className="-mt-2 text-center text-xs text-black/50">Te confirmamos disponibilidad y pago por WhatsApp.</p>
+          <p className="-mt-2 text-center text-xs text-crema/70">Te confirmamos disponibilidad y pago por WhatsApp.</p>
         </form>
       </div>
     </div>

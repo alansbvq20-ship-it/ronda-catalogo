@@ -1,80 +1,156 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { formatARS } from "../shared/format";
 import { ProductImage } from "../shared/product-image";
 import type { Product } from "../shared/types";
 import { useCart } from "./cart";
-import { CheckIcon, PlusIcon } from "./icons";
 
-export function ProductCard({ product, className = "" }: { product: Product; className?: string }) {
-  const { items, add } = useCart();
+/** Botones − y + (cantidad). Se usan en cada fila del catálogo y en la ficha. */
+export function Stepper({
+  quantity,
+  onMinus,
+  onPlus,
+  plusDisabled = false,
+  minusDisabled = false,
+  name,
+}: {
+  quantity: number;
+  onMinus: () => void;
+  onPlus: () => void;
+  plusDisabled?: boolean;
+  minusDisabled?: boolean;
+  name: string;
+}) {
+  const btn = "grid h-11 w-11 place-items-center text-xl leading-none text-oro disabled:opacity-35";
+  return (
+    <div className="inline-flex shrink-0 items-center border border-oro">
+      <button type="button" className={btn} onClick={onMinus} disabled={minusDisabled} aria-label={`Restar uno de ${name}`}>
+        −
+      </button>
+      <span className="w-7 text-center text-base font-medium tabular-nums text-crema" aria-live="polite">
+        {quantity}
+      </span>
+      <button type="button" className={btn} onClick={onPlus} disabled={plusDisabled} aria-label={`Sumar uno de ${name}`}>
+        +
+      </button>
+    </div>
+  );
+}
+
+/** Visor de foto en grande: se cierra con la X, tocando afuera o con Esc. */
+function Lightbox({ product, onClose }: { product: Product; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden"; // que no se mueva la página de fondo
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={product.name}
+      onClick={onClose}
+      className="animate-fade-in fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/90 p-4"
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Cerrar"
+        className="absolute right-2 top-2 grid h-11 w-11 place-items-center text-3xl leading-none text-crema"
+      >
+        ×
+      </button>
+      <div onClick={(e) => e.stopPropagation()} className="aspect-square border border-oro/40" style={{ width: "min(100%, 70dvh)" }}>
+        <ProductImage name={product.name} category={product.category} image={product.image} className="h-full w-full" />
+      </div>
+      <p className="text-center font-display text-2xl font-semibold text-crema">
+        {product.name} <span className="text-oro">· {formatARS(product.price)}</span>
+      </p>
+    </div>,
+    document.body,
+  );
+}
+
+/** Un producto del catálogo, en formato fila: foto, nombre, detalle, precio y "Agregar". */
+export function ProductRow({ product }: { product: Product }) {
+  const { items, add, setQuantity, remove } = useCart();
+  const [zoom, setZoom] = useState(false);
   const inCart = items.find((i) => i.productId === product.id)?.quantity ?? 0;
   const soldOut = product.stock === 0;
   const maxed = product.stock !== null && inCart >= product.stock;
   const lowStock = product.stock !== null && product.stock > 0 && product.stock <= 3;
 
   return (
-    <div className={`group flex min-w-0 flex-col ${className}`}>
-      <div className="relative overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5 transition duration-300 group-hover:shadow-lg">
-        <Link to={`/p/${product.slug}`} className="block aspect-[4/5]">
-          <ProductImage
-            name={product.name}
-            category={product.category}
-            image={product.image}
-            className={`h-full w-full transition duration-500 group-hover:scale-105 ${soldOut ? "opacity-50 grayscale" : ""}`}
-          />
-        </Link>
+    <article className="flex gap-4 border-b border-oro/15 py-5 last:border-b-0">
+      <button
+        type="button"
+        onClick={() => setZoom(true)}
+        aria-label={`Ver foto de ${product.name} en grande`}
+        className="size-24 shrink-0 overflow-hidden border border-oro/25 sm:size-28"
+      >
+        <ProductImage
+          name={product.name}
+          category={product.category}
+          image={product.image}
+          className={`h-full w-full ${soldOut ? "opacity-40 grayscale" : ""}`}
+        />
+      </button>
 
-        {/* Etiquetas */}
-        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {(product.featured || lowStock) && !soldOut && (
+          <p className="mb-0.5 text-xs font-medium uppercase tracking-[0.15em] text-oro">
+            {lowStock ? "Últimas unidades" : "Destacado"}
+          </p>
+        )}
+        <Link to={`/p/${product.slug}`} className="break-words font-display text-xl font-semibold leading-tight text-crema">
+          {product.name}
+        </Link>
+        {product.description && <p className="mt-1 line-clamp-2 text-sm leading-snug text-crema/70">{product.description}</p>}
+
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3">
+          <span className="text-base font-medium tabular-nums text-crema">{formatARS(product.price)}</span>
           {soldOut ? (
-            <span className="rounded-full bg-tinta/85 px-2.5 py-1 text-xs font-semibold text-white">Sin stock</span>
+            <span className="text-xs font-medium uppercase tracking-[0.15em] text-crema/60">Sin stock</span>
+          ) : inCart > 0 ? (
+            <Stepper
+              quantity={inCart}
+              name={product.name}
+              onMinus={() => (inCart <= 1 ? remove(product.id) : setQuantity(product.id, inCart - 1))}
+              onPlus={() => setQuantity(product.id, inCart + 1)}
+              plusDisabled={maxed}
+            />
           ) : (
-            <>
-              {product.featured && (
-                <span className="rounded-full bg-calabaza-600 px-2.5 py-1 text-xs font-semibold text-white">Destacado</span>
-              )}
-              {lowStock && (
-                <span className="rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-calabaza-600">Últimas unidades</span>
-              )}
-            </>
+            <button
+              type="button"
+              className="btn-oro px-5"
+              aria-label={`Agregar ${product.name}`}
+              onClick={() =>
+                add({
+                  productId: product.id,
+                  slug: product.slug,
+                  name: product.name,
+                  price: product.price,
+                  category: product.category,
+                  image: product.image,
+                })
+              }
+            >
+              Agregar
+            </button>
           )}
         </div>
-
-        {/* Botón rápido de agregar */}
-        {!soldOut && (
-          <button
-            type="button"
-            disabled={maxed}
-            onClick={() =>
-              add({
-                productId: product.id,
-                slug: product.slug,
-                name: product.name,
-                price: product.price,
-                category: product.category,
-                image: product.image,
-              })
-            }
-            aria-label={`Agregar ${product.name}`}
-            className={`absolute bottom-2 right-2 flex h-11 min-w-11 items-center justify-center gap-1 rounded-full px-3 text-sm font-semibold shadow-lg transition active:scale-90 ${
-              inCart > 0 ? "bg-yerba-700 text-white" : "bg-white text-yerba-900 hover:bg-yerba-700 hover:text-white"
-            } disabled:opacity-60`}
-          >
-            {inCart > 0 ? (
-              <>
-                <CheckIcon className="h-4 w-4" /> {inCart}
-              </>
-            ) : (
-              <PlusIcon />
-            )}
-          </button>
-        )}
       </div>
 
-      <Link to={`/p/${product.slug}`} className="mt-2.5 px-1">
-        <h3 className="line-clamp-2 break-words text-sm leading-snug text-tinta/90 sm:text-[15px]">{product.name}</h3>
-        <p className="mt-0.5 font-semibold text-yerba-900">{formatARS(product.price)}</p>
-      </Link>
-    </div>
+      {zoom && <Lightbox product={product} onClose={() => setZoom(false)} />}
+    </article>
   );
 }

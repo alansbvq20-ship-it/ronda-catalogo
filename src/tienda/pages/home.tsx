@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { Product } from "../../shared/types";
 import { useCatalog } from "../catalog";
+import { formatARS } from "../../shared/format";
 import { SearchIcon } from "../icons";
 import { ProductRow } from "../product-card";
 
@@ -11,7 +12,6 @@ export function HomePage() {
   const { settings, categories, products } = useCatalog();
   const [params] = useSearchParams();
   const [search, setSearch] = useState("");
-  const catalogRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const wanted = params.get("c"); // /?c=mates baja directo a esa sección
 
@@ -57,28 +57,41 @@ export function HomePage() {
 
   return (
     <>
-      {/* ---------- Portada ---------- */}
-      <section className="relative overflow-hidden border-b border-oro/20">
-        {settings.heroImage && (
+      {/* ---------- Portada: un solo bloque de presentación ---------- */}
+      <section className="relative overflow-hidden">
+        {settings.heroImage ? (
           <>
             <img src={settings.heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-b from-noche/65 via-noche/75 to-noche" />
+            <div className="absolute inset-0 bg-gradient-to-b from-noche/70 via-noche/75 to-noche/95" />
+            <div className="relative mx-auto max-w-3xl px-5 py-10 text-center sm:py-16">
+              <h1 className="animate-fade-up text-balance break-words font-display text-4xl font-semibold leading-[1.08] text-crema sm:text-6xl">
+                {settings.heroTitle}
+              </h1>
+              <div className="mx-auto my-4 h-px w-16 bg-oro/70" />
+              <p className="mx-auto max-w-md text-base leading-relaxed text-crema/85">{settings.heroSubtitle}</p>
+            </div>
           </>
+        ) : (
+          <div className="mx-auto flex max-w-3xl flex-col items-center px-5 pb-4 pt-6 text-center sm:pb-6 sm:pt-10">
+            <h1 className="animate-fade-up">
+              <img
+                src={settings.logo ?? "/logo-ronda.svg"}
+                alt={settings.storeName}
+                className={settings.logo ? "mx-auto h-28 w-28 object-cover sm:h-36 sm:w-36" : "mx-auto h-auto w-[60vw] max-w-[360px]"}
+              />
+            </h1>
+            <p className="mt-3 text-xs font-medium uppercase tracking-[0.3em] text-oro sm:text-sm">Mates · Yerbas · Accesorios</p>
+            {settings.freeDeliveryFrom > 0 && (
+              <p className="mt-2 text-xs uppercase tracking-[0.15em] text-crema/70">
+                Envío sin cargo desde {formatARS(settings.freeDeliveryFrom)}
+              </p>
+            )}
+          </div>
         )}
-        <div className="relative mx-auto max-w-3xl px-5 py-14 text-center sm:py-24">
-          <h1 className="animate-fade-up text-balance break-words font-display text-4xl font-semibold leading-[1.08] text-crema sm:text-6xl">
-            {settings.heroTitle}
-          </h1>
-          <div className="mx-auto my-5 h-px w-16 bg-oro/70" />
-          <p className="mx-auto max-w-md text-base leading-relaxed text-crema/85">{settings.heroSubtitle}</p>
-          <button type="button" className="btn-oro mt-8" onClick={() => catalogRef.current?.scrollIntoView({ behavior: "smooth" })}>
-            Ver catálogo
-          </button>
-        </div>
       </section>
 
       {/* ---------- Buscador ---------- */}
-      <div ref={catalogRef} className="mx-auto max-w-3xl scroll-mt-4 px-5 pt-8">
+      <div className="mx-auto max-w-3xl px-5 pt-4">
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-oro/80" />
           <input
@@ -97,7 +110,7 @@ export function HomePage() {
         <nav
           ref={navRef}
           aria-label="Categorías"
-          className="sticky top-0 z-30 mt-6 border-y border-oro/20 bg-panel/95 px-3 py-1 backdrop-blur"
+          className="sticky top-[var(--header-h)] z-30 mt-4 border-y border-oro/20 bg-panel/95 px-3 py-1 backdrop-blur"
         >
           <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-x-1">
             {sections.map((s) => (
@@ -124,7 +137,7 @@ export function HomePage() {
               key={s.slug}
               id={`cat-${s.slug}`}
               className="pt-10"
-              style={{ scrollMarginTop: "calc(var(--nav-h, 96px) + 4px)" }}
+              style={{ scrollMarginTop: "calc(var(--header-h) + var(--nav-h, 96px) + 4px)" }}
             >
               <h2 className="font-display text-[30px] font-semibold leading-none text-oro">{s.name}</h2>
               <div className="mt-3 h-px bg-oro/30" />

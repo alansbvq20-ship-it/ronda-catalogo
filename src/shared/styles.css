@@ -68,3 +68,8 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up, .animate-pop, .animate-toast { animation: none; }
 }
+
+/* Alto del encabezado fijo de la tienda (la barra de categorías se pega justo debajo) */
+:root {
+  --header-h: 3.25rem;
+}

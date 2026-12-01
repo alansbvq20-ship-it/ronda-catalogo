@@ -103,5 +103,5 @@ try {
 } finally {
   proceso.kill();
   await esperar(300);
-  fs.rmSync(tmp, { recursive: true, force: true });
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* Windows: el navegador aún suelta archivos; es una carpeta temporal */ }
 }

@@ -8,9 +8,6 @@ import { useCart } from "./cart";
 import { useCatalog } from "./catalog";
 import { BagIcon, CheckIcon, InstagramIcon } from "./icons";
 
-// Frase que va debajo del nombre de la tienda.
-const TAGLINE = "Mates, yerbas y accesorios seleccionados";
-
 export function Layout() {
   const { settings } = useCatalog();
   const status = useStoreStatus(settings); // abierta o pausada ahora (pausa manual o programada)
@@ -59,43 +56,39 @@ export function Layout() {
         )
       )}
 
-      <header className="border-b border-oro/20 px-4 pb-7 text-center">
-        {/* Accesos arriba a la derecha */}
-        <div className="mx-auto flex max-w-6xl items-center justify-end gap-1 py-1">
-          {settings.instagram && (
-            <a
-              href={`https://instagram.com/${settings.instagram}`}
-              target="_blank"
-              rel="noreferrer"
-              className="grid h-11 w-11 place-items-center text-oro"
-              aria-label="Instagram"
-            >
-              <InstagramIcon />
-            </a>
-          )}
-          <Link
-            key={bump}
-            to="/carrito"
-            className={`flex min-h-11 items-center gap-2 px-3 text-xs font-semibold uppercase tracking-[0.15em] text-oro ${bump ? "animate-pop" : ""}`}
-          >
-            <BagIcon />
-            Mi pedido
-            {count > 0 && <span className="border border-oro px-1.5 tabular-nums">{count}</span>}
+      {/* Encabezado fijo, una sola línea: logo a la izquierda, accesos a la derecha */}
+      <header className="sticky top-0 z-40 border-b border-oro/20 bg-noche/95 px-4 backdrop-blur">
+        <div className="mx-auto flex h-[var(--header-h)] max-w-6xl items-center justify-between gap-3">
+          <Link to="/" aria-label={`${settings.storeName}, ir al inicio`} className="flex h-11 min-w-0 items-center">
+            <img
+              src={settings.logo ?? "/logo-ronda.svg"}
+              alt={settings.storeName}
+              className={settings.logo ? "h-8 w-8 object-cover" : "h-8 w-auto max-w-[40vw]"}
+            />
           </Link>
+          <div className="flex items-center">
+            {settings.instagram && (
+              <a
+                href={`https://instagram.com/${settings.instagram}`}
+                target="_blank"
+                rel="noreferrer"
+                className="grid h-11 w-11 place-items-center text-oro"
+                aria-label="Instagram"
+              >
+                <InstagramIcon />
+              </a>
+            )}
+            <Link
+              key={bump}
+              to="/carrito"
+              className={`flex min-h-11 items-center gap-2 px-2 text-xs font-semibold uppercase tracking-[0.15em] text-oro ${bump ? "animate-pop" : ""}`}
+            >
+              <BagIcon />
+              Mi pedido
+              {count > 0 && <span className="border border-oro px-1.5 tabular-nums">{count}</span>}
+            </Link>
+          </div>
         </div>
-
-        <Link to="/" className="mt-2 inline-block max-w-full">
-          {settings.logo && <img src={settings.logo} alt="" className="mx-auto mb-3 h-16 w-16 object-cover" />}
-          <span className="block break-words pl-[0.3em] font-display text-4xl font-semibold uppercase leading-none tracking-[0.3em] text-crema sm:text-5xl">
-            {settings.storeName}
-          </span>
-        </Link>
-        <p className="mt-4 text-xs font-medium uppercase tracking-[0.2em] text-crema/75">{TAGLINE}</p>
-        {settings.freeDeliveryFrom > 0 && (
-          <p className="mt-2 text-xs font-medium uppercase tracking-[0.2em] text-oro">
-            Envío sin cargo desde {formatARS(settings.freeDeliveryFrom)}
-          </p>
-        )}
       </header>
 
       <main className="flex-1">

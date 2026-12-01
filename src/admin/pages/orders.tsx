@@ -33,9 +33,9 @@ export function OrdersPage() {
     <>
       <PageTitle>Pedidos</PageTitle>
 
-      {ordersError && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{ordersError}</p>}
+      {ordersError && <p className="mb-4 border border-red-400/60 bg-red-950/40 p-3 text-sm text-red-200">{ordersError}</p>}
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-3">
+      <div className="mb-3 flex flex-wrap gap-2">
         {FILTERS.map((f) => {
           const count = orders.filter(f.match).length;
           const active = f.key === filter.key;
@@ -43,7 +43,7 @@ export function OrdersPage() {
             <button
               key={f.key}
               onClick={() => setParams(f.key === "activos" ? {} : { f: f.key })}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ring-1 ${active ? "bg-yerba-700 text-white ring-yerba-700" : "bg-white ring-black/10"}`}
+              className={`min-h-10 border px-3.5 py-1.5 text-sm ${active ? "border-oro bg-oro font-semibold text-noche" : "border-oro/40 text-crema"}`}
             >
               {f.label} {f.key !== "todos" && count > 0 && <span className="opacity-70">({count})</span>}
             </button>
@@ -60,21 +60,21 @@ export function OrdersPage() {
       />
 
       {!loaded ? (
-        <p className="text-black/50">Cargando pedidos…</p>
+        <p className="text-crema/70">Cargando pedidos…</p>
       ) : list.length === 0 ? (
-        <Card className="py-10 text-center text-black/50">No hay pedidos acá.</Card>
+        <Card className="py-10 text-center text-crema/70">No hay pedidos acá.</Card>
       ) : (
         <ul className="grid gap-2">
           {list.map((o) => (
             <li key={o.id}>
               <Link to={`/admin/pedidos/${o.id}`}>
-                <Card className={`flex items-center gap-3 transition hover:shadow-md ${o.status === "nuevo" ? "ring-2 ring-sky-300" : ""}`}>
+                <Card className={`flex items-center gap-3 transition hover:border-oro ${o.status === "nuevo" ? "border-sky-300" : ""}`}>
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2">
                       <span className="font-semibold">#{o.number}</span>
                       <span className="truncate">{o.customerName}</span>
                     </p>
-                    <p className="mt-0.5 text-xs text-black/50">
+                    <p className="mt-0.5 text-xs text-crema/70">
                       {timeAgo(o.createdAt)} · {o.items.reduce((n, i) => n + i.quantity, 0)} prod. ·{" "}
                       {o.delivery === "envio" ? "Envío" : "Retiro"}
                     </p>

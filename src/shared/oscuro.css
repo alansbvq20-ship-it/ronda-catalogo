@@ -1,11 +1,11 @@
-@import "../shared/styles.css"; /* Tailwind + la paleta (colores definidos allá) */
+@import "./styles.css"; /* Tailwind + la paleta (colores definidos allá) */
 @import "@fontsource-variable/cormorant-garamond";
 @import "@fontsource-variable/jost";
 
 /*
-  Estilo de la TIENDA: oscuro y elegante. Los COLORES se definen en shared/styles.css
-  (noche, panel, crema, oro, calabaza-400). Acá solo van las fuentes y los componentes.
-  El panel (src/admin) no importa este archivo, así que no cambia.
+  Estilo OSCURO compartido por la tienda y el panel (los dos lo importan).
+  Los COLORES se definen en styles.css (noche, panel, crema, oro, calabaza-400);
+  acá van las fuentes y los componentes (btn-oro, campo, etiqueta).
 */
 @theme {
   --font-sans: "Jost Variable", ui-sans-serif, system-ui, sans-serif;

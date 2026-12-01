@@ -3,28 +3,24 @@ import type { OrderStatus } from "../shared/types";
 import { STATUS_LABEL } from "../shared/types";
 
 const statusStyle: Record<OrderStatus, string> = {
-  nuevo: "bg-sky-100 text-sky-800",
-  confirmado: "bg-violet-100 text-violet-800",
-  preparado: "bg-amber-100 text-amber-900",
-  entregado: "bg-green-100 text-green-800",
-  cancelado: "bg-stone-200 text-stone-600",
+  nuevo: "border-sky-300/60 bg-sky-400/10 text-sky-200",
+  confirmado: "border-violet-300/60 bg-violet-400/10 text-violet-200",
+  preparado: "border-oro/60 bg-oro/10 text-oro",
+  entregado: "border-green-300/60 bg-green-400/10 text-green-200",
+  cancelado: "border-crema/30 bg-crema/5 text-crema/70",
 };
 
+const badge = "inline-block border px-2 py-0.5 text-xs font-medium uppercase tracking-[0.1em]";
+
 export function StatusBadge({ status }: { status: OrderStatus }) {
-  return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${statusStyle[status]}`}>
-      {STATUS_LABEL[status]}
-    </span>
-  );
+  return <span className={`${badge} ${statusStyle[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
 export function PaidBadge({ paid }: { paid: boolean }) {
   return paid ? (
-    <span className="inline-block rounded-full bg-green-600 px-2.5 py-0.5 text-xs font-medium text-white">Pagado</span>
+    <span className={`${badge} border-green-300/60 bg-green-400/10 text-green-200`}>Pagado</span>
   ) : (
-    <span className="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-red-200">
-      Sin pagar
-    </span>
+    <span className={`${badge} border-calabaza-400/70 text-calabaza-400`}>Sin pagar</span>
   );
 }
 
@@ -50,17 +46,17 @@ export function timeAgo(iso: string) {
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 ${className}`}>{children}</div>;
+  return <div className={`border border-oro/25 bg-panel p-4 ${className}`}>{children}</div>;
 }
 
 export function PageTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <h1 className="font-display text-3xl">{children}</h1>
+    <div className="mb-4 flex items-center justify-between gap-3 border-b border-oro/25 pb-3">
+      <h1 className="font-display text-[30px] font-semibold leading-none text-oro">{children}</h1>
       {action}
     </div>
   );
 }
 
-export const inputClass =
-  "w-full rounded-xl bg-white px-4 py-2.5 ring-1 ring-black/15 outline-none focus:ring-2 focus:ring-yerba-500";
+/** Campos de formulario: fondo verde, borde dorado fino (clase .campo de oscuro.css). */
+export const inputClass = "campo";

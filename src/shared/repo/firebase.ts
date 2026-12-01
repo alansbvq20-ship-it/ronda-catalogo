@@ -3,7 +3,7 @@
 // las reglas de firestore.rules.
 
 import { initializeApp, type FirebaseOptions } from "firebase/app";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import {
   collection,
   deleteDoc,
@@ -70,6 +70,7 @@ function friendly(error: unknown): Error {
   const messages: Record<string, string> = {
     "auth/invalid-credential": "Email o contraseña incorrectos.",
     "auth/invalid-email": "El email no es válido.",
+    "auth/missing-email": "Escribí tu correo para recuperar la contraseña.",
     "auth/too-many-requests": "Demasiados intentos. Esperá unos minutos.",
     "auth/network-request-failed": "Sin conexión. Revisá internet.",
     "permission-denied": "No tenés permiso para esta acción (revisá las reglas de Firestore).",
@@ -159,7 +160,7 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
 
     onAdminChange(callback) {
       return onAuthStateChanged(auth, async (user) => {
-        if (user && (await isAdminEmail(user.email))) callback({ email: user.email! } satisfies AdminUser);
+        if (user && (await isAdminEmail(user.email))) callback({ email: user.email!, name: user.displayName ?? undefined } satisfies AdminUser);
         else callback(null);
       });
     },
@@ -178,6 +179,14 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
 
     async signOut() {
       await signOut(auth);
+    },
+
+    async resetPassword(email) {
+      try {
+        await sendPasswordResetEmail(auth, email.trim());
+      } catch (error) {
+        throw friendly(error);
+      }
     },
 
     // ---------- Pedidos ----------

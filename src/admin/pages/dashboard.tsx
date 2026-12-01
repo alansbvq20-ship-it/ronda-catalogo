@@ -62,37 +62,37 @@ export function DashboardPage() {
     <>
       <PageTitle>Ventas</PageTitle>
 
-      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
+      <div className="mb-4 flex flex-wrap gap-2">
         {PERIODS.map((p) => (
           <button
             key={p.key}
             onClick={() => setPeriodKey(p.key)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ring-1 ${p.key === periodKey ? "bg-yerba-700 text-white ring-yerba-700" : "bg-white ring-black/10"}`}
+            className={`min-h-10 border px-3.5 py-1.5 text-sm ${p.key === periodKey ? "border-oro bg-oro font-semibold text-noche" : "border-oro/40 text-crema"}`}
           >
             {p.label}
           </button>
         ))}
       </div>
 
-      {data.error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{data.error.message}</p>}
+      {data.error && <p className="mb-4 border border-red-400/60 bg-red-950/40 p-3 text-sm text-red-200">{data.error.message}</p>}
 
       {data.data ? (
         <Report report={data.data} />
       ) : (
-        <p className="text-black/50">Calculando…</p>
+        <p className="text-crema/70">Calculando…</p>
       )}
 
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Card>
-          <p className="text-xs text-black/50">Pedidos nuevos sin atender</p>
+          <p className="text-xs text-crema/70">Pedidos nuevos sin atender</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{pendingNew}</p>
         </Card>
         <Card>
-          <p className="text-xs text-black/50">Por cobrar ({unpaid.length} pedidos)</p>
+          <p className="text-xs text-crema/70">Por cobrar ({unpaid.length} pedidos)</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{formatARS(unpaid.reduce((n, o) => n + o.total, 0))}</p>
         </Card>
       </div>
-      <p className="mt-6 text-center text-xs text-black/40">
+      <p className="mt-6 text-center text-xs text-crema/60">
         Se cuentan como ventas los pedidos marcados como cobrados y no cancelados, por fecha del pedido.
       </p>
     </>
@@ -115,18 +115,18 @@ function Report({ report }: { report: SalesReport }) {
 
       {report.byDay.length > 1 && (
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">Ventas por día</h2>
+          <h2 className="mb-3 font-display text-2xl font-semibold text-oro">Ventas por día</h2>
           <DayChart data={report.byDay} />
         </Card>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">Por categoría</h2>
+          <h2 className="mb-3 font-display text-2xl font-semibold text-oro">Por categoría</h2>
           <Bars rows={report.byCategory.map((c) => ({ label: c.name, value: c.revenue, detail: `${c.units} u.` }))} />
         </Card>
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">Por forma de pago</h2>
+          <h2 className="mb-3 font-display text-2xl font-semibold text-oro">Por forma de pago</h2>
           <Bars
             rows={report.byPayment.map((p) => ({
               label: PAYMENT_LABEL[p.method],
@@ -135,7 +135,7 @@ function Report({ report }: { report: SalesReport }) {
             }))}
           />
           {totalDelivery > 0 && (
-            <p className="mt-4 border-t border-black/5 pt-3 text-xs text-black/60">
+            <p className="mt-4 border-t border-oro/20 pt-3 text-xs text-crema/70">
               Entrega:{" "}
               {report.byDelivery
                 .map((d) => `${d.delivery === "envio" ? "envío" : "retiro"} ${Math.round((d.orders / totalDelivery) * 100)}%`)
@@ -146,19 +146,19 @@ function Report({ report }: { report: SalesReport }) {
       </div>
 
       <Card>
-        <h2 className="mb-3 text-sm font-semibold">Más vendidos</h2>
+        <h2 className="mb-3 font-display text-2xl font-semibold text-oro">Más vendidos</h2>
         {report.topProducts.length === 0 ? (
           <Empty />
         ) : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-black/50">
+            <thead className="text-left text-xs text-crema/70">
               <tr>
                 <th className="pb-2 font-normal">Producto</th>
                 <th className="pb-2 pl-3 text-right font-normal">Unidades</th>
                 <th className="pb-2 pl-3 text-right font-normal">Total</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-black/5">
+            <tbody className="divide-y divide-oro/15">
               {report.topProducts.map((p) => (
                 <tr key={p.name}>
                   <td className="py-2">{p.name}</td>
@@ -177,14 +177,14 @@ function Report({ report }: { report: SalesReport }) {
 function Stat({ label, value, big }: { label: string; value: string; big?: boolean }) {
   return (
     <Card>
-      <p className="text-xs text-black/50">{label}</p>
-      <p className={`mt-1 font-semibold tabular-nums ${big ? "text-2xl text-yerba-700" : "text-xl"}`}>{value}</p>
+      <p className="text-xs text-crema/70">{label}</p>
+      <p className={`mt-1 font-semibold tabular-nums ${big ? "text-2xl text-oro" : "text-xl"}`}>{value}</p>
     </Card>
   );
 }
 
 function Empty() {
-  return <p className="py-4 text-center text-sm text-black/40">Sin ventas en este período.</p>;
+  return <p className="py-4 text-center text-sm text-crema/60">Sin ventas en este período.</p>;
 }
 
 /** Barras horizontales con el valor al lado (una sola serie, un solo color). */
@@ -199,11 +199,11 @@ function Bars({ rows }: { rows: { label: string; value: number; detail?: string 
             <span>{r.label}</span>
             <span className="tabular-nums">
               <span className="font-medium">{formatARS(r.value)}</span>
-              {r.detail && <span className="ml-1.5 text-xs text-black/50">{r.detail}</span>}
+              {r.detail && <span className="ml-1.5 text-xs text-crema/70">{r.detail}</span>}
             </span>
           </div>
-          <div className="mt-1 h-2 rounded-full bg-stone-100">
-            <div className="h-2 rounded-full bg-yerba-500" style={{ width: `${(r.value / max) * 100}%` }} />
+          <div className="mt-1 h-2 rounded-none bg-noche">
+            <div className="h-2 rounded-none bg-oro" style={{ width: `${(r.value / max) * 100}%` }} />
           </div>
         </li>
       ))}
@@ -228,13 +228,13 @@ function DayChart({ data }: { data: { day: string; revenue: number; orders: numb
 
   return (
     <div>
-      <p className="mb-1 h-5 text-sm text-black/70">
+      <p className="mb-1 h-5 text-sm text-crema/80">
         {shown ? (
           <>
             <span className="font-medium">{shortDay(shown.day)}</span>: {formatARS(shown.revenue)} · {shown.orders} pedido(s)
           </>
         ) : (
-          <span className="text-black/40">Tocá una columna para ver el detalle</span>
+          <span className="text-crema/60">Tocá una columna para ver el detalle</span>
         )}
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Ventas por día" onMouseLeave={() => setHover(null)}>
@@ -242,8 +242,8 @@ function DayChart({ data }: { data: { day: string; revenue: number; orders: numb
           const y = top + plotH - (t / max) * plotH;
           return (
             <g key={t}>
-              <line x1={left} x2={W} y1={y} y2={y} stroke="#e7e5e4" strokeWidth="1" />
-              <text x={left - 6} y={y + 4} textAnchor="end" fontSize="11" fill="#78716c">
+              <line x1={left} x2={W} y1={y} y2={y} stroke="#c9a66b" strokeOpacity="0.2" strokeWidth="1" />
+              <text x={left - 6} y={y + 4} textAnchor="end" fontSize="13" fill="#f7f2e8" fillOpacity="0.7">
                 {compact(t)}
               </text>
             </g>
@@ -253,7 +253,7 @@ function DayChart({ data }: { data: { day: string; revenue: number; orders: numb
           const h = (d.revenue / max) * plotH;
           const x = left + i * slot + (slot - bar) / 2;
           const y = top + plotH - h;
-          const r = Math.min(4, bar / 2, h);
+          const r = 0; // esquinas rectas
           return (
             <g key={d.day} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)}>
               {/* zona de toque más grande que la barra */}
@@ -261,11 +261,11 @@ function DayChart({ data }: { data: { day: string; revenue: number; orders: numb
               {h > 0 && (
                 <path
                   d={`M${x},${top + plotH} V${y + r} Q${x},${y} ${x + r},${y} H${x + bar - r} Q${x + bar},${y} ${x + bar},${y + r} V${top + plotH} Z`}
-                  fill={hover === i ? "#3a5733" : "#557a4a"}
+                  fill="#c9a66b" fillOpacity={hover === i ? 1 : 0.7}
                 />
               )}
               {i % labelEvery === 0 && (
-                <text x={left + i * slot + slot / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="#78716c">
+                <text x={left + i * slot + slot / 2} y={H - 6} textAnchor="middle" fontSize="13" fill="#f7f2e8" fillOpacity="0.7">
                   {shortDay(d.day)}
                 </text>
               )}

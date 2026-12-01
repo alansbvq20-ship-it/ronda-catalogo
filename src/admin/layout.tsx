@@ -1,136 +1,123 @@
-import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { formatARS } from "../shared/format";
 import { repo } from "../shared/repo";
 import { useAsync } from "../shared/use-async";
+import { useAdmin } from "./auth";
 import { useAdminData } from "./orders-context";
 
+// Pestañas en el orden pedido. "Tienda" abre la pantalla de ajustes (/admin/ajustes).
 const tabs = [
-  { to: "/admin/pedidos", label: "Pedidos", icon: "M4 6h16M4 12h16M4 18h10" },
-  { to: "/admin/ventas", label: "Ventas", icon: "M5 20V10m7 10V4m7 16v-7" },
-  { to: "/admin/productos", label: "Productos", icon: "M4 7l8-4 8 4-8 4-8-4zm0 0v10l8 4 8-4V7" },
-  { to: "/admin/ajustes", label: "Ajustes", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zm7-3l2-1-2-4-2 1-2-1V5h-4v2l-2 1-2-1-2 4 2 1v2l-2 1 2 4 2-1 2 1v2h4v-2l2-1 2 1 2-4-2-1z" },
+  { to: "/admin/productos", label: "Productos" },
+  { to: "/admin/pedidos", label: "Pedidos" },
+  { to: "/admin/ventas", label: "Ventas" },
+  { to: "/admin/ajustes", label: "Tienda" },
 ];
 
-function Icon({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}
-
 export function AdminLayout() {
-  const { orders, settings, reloadSettings, toast, dismissToast } = useAdminData();
+  const { orders, settings, toast, dismissToast } = useAdminData();
+  const user = useAdmin();
   const navigate = useNavigate();
-  const [switching, setSwitching] = useState(false);
   const setup = useAsync(() => repo.isInitialized());
   const newCount = orders.filter((o) => o.status === "nuevo").length;
 
-  async function toggleStore() {
-    if (!settings) return;
-    const open = !settings.storeOpen;
-    if (!open && !confirm("¿Pausar la tienda? El catálogo se va a ver, pero nadie va a poder enviar pedidos.")) return;
-    setSwitching(true);
-    try {
-      await repo.saveSettings({ storeOpen: open });
-      await reloadSettings();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "No se pudo cambiar.");
-    } finally {
-      setSwitching(false);
-    }
-  }
-
   return (
-    <div className="flex min-h-dvh flex-col bg-stone-100 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
-      <header className="sticky top-0 z-30 bg-yerba-900 pt-[env(safe-area-inset-top)] text-crema">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-          <Link to="/admin/pedidos" className="font-display text-xl">
-            {settings?.storeName ?? "Panel"}
-          </Link>
-          {repo.mode === "demo" && <span className="rounded bg-amber-300 px-1.5 text-xs font-medium text-amber-950">DEMO</span>}
-
-          <nav className="ml-4 hidden flex-1 gap-1 md:flex">
-            {tabs.map((t) => (
-              <NavLink
-                key={t.to}
-                to={t.to}
-                className={({ isActive }) => `rounded-full px-3 py-1.5 text-sm ${isActive ? "bg-white/15" : "opacity-80 hover:opacity-100"}`}
-              >
-                {t.label}
-                {t.to === "/admin/pedidos" && newCount > 0 && <span className="ml-1.5 rounded-full bg-calabaza-400 px-1.5 text-xs">{newCount}</span>}
-              </NavLink>
-            ))}
-          </nav>
-
-          {/* Interruptor de la tienda */}
-          {settings && (
-            <button
-              onClick={toggleStore}
-              disabled={switching}
-              className={`ml-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ring-1 md:ml-0 ${
-                settings.storeOpen ? "ring-green-400/60" : "bg-calabaza-600 ring-calabaza-400"
-              }`}
-              title="Habilitar o pausar la tienda"
-            >
-              <span className={`h-2 w-2 rounded-full ${settings.storeOpen ? "bg-green-400" : "bg-white"}`} />
-              {settings.storeOpen ? "Tienda abierta" : "Tienda pausada"}
+    <div className="flex min-h-dvh flex-col bg-noche text-crema">
+      <header className="border-b border-oro/25 pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto max-w-5xl px-4 pb-4 pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <Link to="/admin/pedidos" className="flex min-w-0 items-center gap-3">
+                {settings?.logo && <img src={settings.logo} alt="" className="h-10 w-10 shrink-0 object-cover" />}
+                <span className="truncate font-display text-3xl font-semibold uppercase leading-none tracking-[0.2em]">
+                  {settings?.storeName ?? "Panel"}
+                </span>
+                {repo.mode === "demo" && (
+                  <span className="shrink-0 border border-oro px-1.5 text-xs font-semibold tracking-[0.1em] text-oro">DEMO</span>
+                )}
+              </Link>
+              {user && (
+                <p className="mt-1.5 truncate text-sm text-crema/75">{user.name ? `${user.name} · ${user.email}` : user.email}</p>
+              )}
+            </div>
+            <button type="button" onClick={() => void repo.signOut()} className="btn-oro min-h-11 shrink-0 px-3">
+              Cerrar sesión
             </button>
+          </div>
+
+          {/* Estado de la tienda: lleva a la pestaña Tienda, donde se abre o se pausa */}
+          {settings && (
+            <Link
+              to="/admin/ajustes"
+              title="Ir a la pestaña Tienda"
+              className={`mt-3 inline-flex min-h-11 items-center gap-2.5 border px-3 text-xs font-semibold uppercase tracking-[0.15em] ${
+                settings.storeOpen ? "border-green-400/60 text-green-300" : "border-calabaza-400 bg-calabaza-400/15 text-calabaza-400"
+              }`}
+            >
+              <span className={`h-2.5 w-2.5 rounded-full ${settings.storeOpen ? "bg-green-400" : "bg-calabaza-400"}`} />
+              {settings.storeOpen ? "Tienda abierta" : "Tienda pausada"}
+            </Link>
           )}
         </div>
+
+        {/* Pestañas: 2x2 en el celular, una fila desde 460 px. Sin scroll lateral. */}
+        <nav className="mx-auto grid max-w-5xl grid-cols-2 gap-2 px-4 pb-4 min-[460px]:grid-cols-4" aria-label="Secciones del panel">
+          {tabs.map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              className={({ isActive }) =>
+                `flex min-h-11 items-center justify-center gap-2 border px-2 text-xs font-semibold uppercase tracking-[0.15em] ${
+                  isActive ? "border-oro bg-oro/15 text-oro" : "border-oro/25 text-crema/80 hover:border-oro/60"
+                }`
+              }
+            >
+              {t.label}
+              {t.to === "/admin/pedidos" && newCount > 0 && (
+                <span
+                  className="min-w-5 rounded-full bg-oro px-1.5 text-center text-xs font-bold tabular-nums leading-5 text-noche"
+                  aria-label={`${newCount} por confirmar`}
+                  title={`${newCount} por confirmar`}
+                >
+                  {newCount}
+                </span>
+              )}
+            </NavLink>
+          ))}
+        </nav>
       </header>
 
       {setup.data === false && (
-        <div className="bg-amber-100 px-4 py-3 text-center text-sm text-amber-900">
+        <div className="border-b border-oro/40 bg-oro/10 px-4 py-3 text-center text-sm">
           Falta la configuración inicial de la tienda.{" "}
-          <Link to="/admin/ajustes" className="font-medium underline">
-            Hacela en Ajustes
+          <Link to="/admin/ajustes" className="font-semibold text-oro underline underline-offset-4">
+            Hacela en la pestaña Tienda
           </Link>
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <Outlet context={{ reloadSetup: setup.reload }} />
       </main>
 
-      {/* Barra de pestañas abajo (celular), como una app */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-        {tabs.map((t) => (
-          <NavLink
-            key={t.to}
-            to={t.to}
-            className={({ isActive }) => `relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] ${isActive ? "text-yerba-700" : "text-black/50"}`}
-          >
-            <Icon d={t.icon} />
-            {t.label}
-            {t.to === "/admin/pedidos" && newCount > 0 && (
-              <span className="absolute right-[calc(50%-1.4rem)] top-1.5 rounded-full bg-calabaza-600 px-1.5 text-[10px] font-semibold text-white">
-                {newCount}
-              </span>
-            )}
-          </NavLink>
-        ))}
-      </nav>
-
       {/* Aviso de pedido nuevo */}
       {toast && (
-        <div className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-40 mx-auto max-w-md rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-black/10">
-          <p className="text-xs font-semibold uppercase tracking-wider text-calabaza-600">Pedido nuevo</p>
+        <div className="fixed inset-x-3 top-[calc(1rem+env(safe-area-inset-top))] z-40 mx-auto max-w-md border border-oro bg-panel p-4 shadow-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-oro">Pedido nuevo</p>
           <p className="mt-1 font-medium">
             #{toast.number} · {toast.customerName} · {formatARS(toast.total)}
           </p>
           <div className="mt-3 flex gap-2">
             <button
+              type="button"
               onClick={() => {
                 navigate(`/admin/pedidos/${toast.id}`);
                 dismissToast();
               }}
-              className="rounded-full bg-yerba-700 px-4 py-2 text-sm font-medium text-white"
+              className="btn-oro min-h-11 px-4"
             >
               Ver pedido
             </button>
-            <button onClick={dismissToast} className="rounded-full px-4 py-2 text-sm ring-1 ring-black/15">
+            <button type="button" onClick={dismissToast} className="min-h-11 border border-oro/40 px-4 text-xs font-semibold uppercase tracking-[0.15em] text-crema/85">
               Cerrar
             </button>
           </div>

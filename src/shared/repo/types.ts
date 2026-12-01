@@ -21,7 +21,7 @@ export type OrderDraft = Omit<Order, "id" | "number" | "createdAt" | "updatedAt"
 
 export type ProductInput = Omit<Product, "id">;
 
-export type AdminUser = { email: string };
+export type AdminUser = { email: string; name?: string };
 
 export interface Repo {
   mode: "firebase" | "demo";
@@ -41,6 +41,8 @@ export interface Repo {
   onAdminChange(callback: (user: AdminUser | null) => void): () => void;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Manda el mail para elegir una contraseña nueva. En modo demo no manda nada y avisa. */
+  resetPassword(email: string): Promise<void>;
 
   // ---------- Panel: pedidos ----------
   /** Escucha los últimos pedidos en vivo. Devuelve la función para dejar de escuchar. */

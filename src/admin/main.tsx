@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
-import "../shared/styles.css";
+import "../shared/oscuro.css";
 import { AuthGate } from "./auth";
 import { OrdersProvider } from "./orders-context";
 import { AdminLayout } from "./layout";

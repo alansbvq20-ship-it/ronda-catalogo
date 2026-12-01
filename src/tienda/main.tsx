@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
-import "./tienda.css";
+import "../shared/oscuro.css";
 import { CatalogProvider } from "./catalog";
 import { CartProvider } from "./cart";
 import { Layout } from "./layout";

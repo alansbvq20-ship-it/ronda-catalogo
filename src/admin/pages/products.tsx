@@ -23,7 +23,7 @@ export function ProductsPage() {
     <>
       <PageTitle
         action={
-          <Link to="/admin/productos/nuevo" className="rounded-full bg-yerba-700 px-4 py-2 text-sm font-medium text-white">
+          <Link to="/admin/productos/nuevo" className="btn-oro px-4 py-2">
             + Nuevo
           </Link>
         }
@@ -43,23 +43,23 @@ export function ProductsPage() {
         </select>
       </div>
 
-      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error.message}</p>}
+      {error && <p className="border border-red-400/60 bg-red-950/40 p-3 text-sm text-red-200">{error.message}</p>}
       {loading ? (
-        <p className="text-black/50">Cargando…</p>
+        <p className="text-crema/70">Cargando…</p>
       ) : list.length === 0 ? (
-        <Card className="py-10 text-center text-black/50">No hay productos.</Card>
+        <Card className="py-10 text-center text-crema/70">No hay productos.</Card>
       ) : (
-        <Card className="p-0">
-          <ul className="divide-y divide-black/5">
+        <Card className="p-0!">
+          <ul className="divide-y divide-oro/15">
             {list.map((p) => (
               <li key={p.id}>
-                <Link to={`/admin/productos/${p.id}`} className={`flex items-center gap-3 px-4 py-3 hover:bg-stone-50 ${p.active ? "" : "opacity-50"}`}>
-                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg">
+                <Link to={`/admin/productos/${p.id}`} className={`flex items-center gap-3 px-4 py-3 hover:bg-oro/10 ${p.active ? "" : "opacity-50"}`}>
+                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-none">
                     <ProductImage name={p.name} category={p.category} image={p.image} className="h-full w-full" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{p.name}</p>
-                    <p className="text-xs text-black/50">
+                    <p className="text-xs text-crema/70">
                       {data?.categories.find((c) => c.slug === p.category)?.name ?? p.category}
                       {!p.active && " · oculto"}
                       {p.featured && " · destacado"}
@@ -68,7 +68,7 @@ export function ProductsPage() {
                   <div className="text-right">
                     <p className="font-semibold tabular-nums">{formatARS(p.price)}</p>
                     {p.stock !== null && (
-                      <p className={`text-xs ${p.stock === 0 ? "font-medium text-red-700" : p.stock <= 3 ? "text-amber-700" : "text-black/50"}`}>
+                      <p className={`text-xs ${p.stock === 0 ? "font-medium text-red-300" : p.stock <= 3 ? "text-calabaza-400" : "text-crema/70"}`}>
                         Stock {p.stock}
                       </p>
                     )}

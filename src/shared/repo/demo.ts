@@ -122,6 +122,9 @@ export function createDemoRepo(): Repo {
       sessionStorage.removeItem(SESSION_KEY);
       adminListeners.forEach((l) => l(null));
     },
+    async resetPassword() {
+      throw new Error(`En modo demo no se envían correos. La contraseña es "${DEMO_PASSWORD}".`);
+    },
 
     watchOrders(callback) {
       const emit = () => callback([...load().orders].sort(newest).slice(0, 300));

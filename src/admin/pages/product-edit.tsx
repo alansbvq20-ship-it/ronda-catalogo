@@ -15,8 +15,8 @@ export function ProductEditPage() {
     return { product: id ? products.find((p) => p.id === id) : undefined, categories };
   }, [id]);
 
-  if (loading) return <p className="text-black/50">Cargando…</p>;
-  if (error) return <p className="text-red-700">{error.message}</p>;
+  if (loading) return <p className="text-crema/70">Cargando…</p>;
+  if (error) return <p className="text-red-300">{error.message}</p>;
   if (id && !data?.product) return <p>No existe este producto.</p>;
   // key: si cambia el producto, el formulario arranca de cero
   return <ProductForm key={id ?? "nuevo"} product={data!.product} categories={data!.categories} />;
@@ -94,7 +94,7 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }} className="grid gap-4">
-      <Link to="/admin/productos" className="text-sm text-yerba-700">
+      <Link to="/admin/productos" className="text-sm text-oro">
         ← Productos
       </Link>
       <h1 className="font-display text-3xl">{product ? "Editar producto" : "Nuevo producto"}</h1>
@@ -102,19 +102,19 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
       <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
         {/* Foto */}
         <Card className="grid content-start gap-3">
-          <div className="aspect-square overflow-hidden rounded-xl bg-stone-100">
+          <div className="aspect-square overflow-hidden rounded-none bg-noche">
             <ProductImage name={name} category={category} image={image} className="h-full w-full" />
           </div>
-          <label className="cursor-pointer rounded-full bg-white px-4 py-2.5 text-center text-sm font-medium ring-1 ring-black/15">
+          <label className="cursor-pointer rounded-none bg-panel px-4 py-2.5 text-center text-sm font-medium border border-oro/30">
             {image ? "Cambiar foto" : "Subir foto"}
             <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pickImage(e.target.files?.[0])} />
           </label>
           {image && (
-            <button type="button" onClick={() => setImage(null)} className="text-sm text-black/50 underline">
+            <button type="button" onClick={() => setImage(null)} className="text-sm text-crema/70 underline">
               Quitar foto
             </button>
           )}
-          <p className="text-xs text-black/40">Se recorta cuadrada y se comprime sola. Mejor con fondo claro.</p>
+          <p className="text-xs text-crema/60">Se recorta cuadrada y se comprime sola. Mejor con fondo claro.</p>
         </Card>
 
         {/* Datos */}
@@ -154,7 +154,7 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
 
           <div className="grid grid-cols-2 items-end gap-3">
             <label className="flex items-center gap-2 pb-2.5 text-sm">
-              <input type="checkbox" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} className="accent-yerba-700" />
+              <input type="checkbox" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} className="accent-oro" />
               Controlar stock
             </label>
             {trackStock && (
@@ -167,17 +167,17 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
 
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <label className="flex items-center gap-2">
-              <input type="checkbox" name="active" defaultChecked={product?.active ?? true} className="accent-yerba-700" />
+              <input type="checkbox" name="active" defaultChecked={product?.active ?? true} className="accent-oro" />
               Visible en el catálogo
             </label>
             <label className="flex items-center gap-2">
-              <input type="checkbox" name="featured" defaultChecked={product?.featured} className="accent-yerba-700" />
+              <input type="checkbox" name="featured" defaultChecked={product?.featured} className="accent-oro" />
               Destacado (aparece primero)
             </label>
           </div>
 
           <details className="text-sm">
-            <summary className="cursor-pointer text-black/60">Link del producto</summary>
+            <summary className="cursor-pointer text-crema/70">Link del producto</summary>
             <div className="mt-2 grid gap-2">
               <input
                 value={slug}
@@ -187,8 +187,8 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
                 }}
                 className={inputClass}
               />
-              <p className="break-all text-xs text-black/50">{shareUrl}</p>
-              <button type="button" onClick={() => void navigator.clipboard?.writeText(shareUrl)} className="justify-self-start text-xs text-yerba-700 underline">
+              <p className="break-all text-xs text-crema/70">{shareUrl}</p>
+              <button type="button" onClick={() => void navigator.clipboard?.writeText(shareUrl)} className="justify-self-start text-xs text-oro underline">
                 Copiar link para Instagram
               </button>
             </div>
@@ -197,20 +197,20 @@ function ProductForm({ product, categories }: { product?: Product; categories: C
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className="border border-red-400/60 bg-red-950/40 p-3 text-sm text-red-200">
           {error}
         </p>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button disabled={busy} className="rounded-full bg-yerba-700 px-6 py-3 font-medium text-white disabled:opacity-50">
+        <button disabled={busy} className="btn-oro px-6 py-3 disabled:opacity-50">
           {busy ? "Guardando…" : "Guardar"}
         </button>
-        <Link to="/admin/productos" className="rounded-full px-6 py-3 ring-1 ring-black/15">
+        <Link to="/admin/productos" className="rounded-none px-6 py-3 border border-oro/30">
           Cancelar
         </Link>
         {product && (
-          <button type="button" onClick={remove} disabled={busy} className="ml-auto text-sm text-red-700 underline">
+          <button type="button" onClick={remove} disabled={busy} className="ml-auto text-sm text-red-300 underline">
             Eliminar
           </button>
         )}

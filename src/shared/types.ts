@@ -19,10 +19,15 @@ export type Product = {
   active: boolean; // false = oculto en el catálogo
 };
 
+/** Una pausa programada: la tienda se pausa sola en `start` y se reabre sola en `end` (fechas ISO). */
+export type StorePause = { start: string; end: string };
+
 export type Settings = {
   storeName: string;
-  storeOpen: boolean; // false = se ve el catálogo pero no se pueden enviar pedidos
-  closedMessage: string;
+  storeOpen: boolean; // false = pausada ahora (ver store-hours.ts: storeStatus decide si está abierta de verdad)
+  pausedUntil: string | null; // "se reabre el" de la pausa manual (fecha ISO); null = hasta que la reabras a mano
+  pauses: StorePause[]; // pausas programadas (hasta 5)
+  closedMessage: string; // mensaje para el cliente mientras está pausada
   whatsappNumber: string; // con código de país, sin + ni espacios: 5491123456789
   deliveryCost: number; // 0 = gratis o a coordinar
   freeDeliveryFrom: number; // 0 = nunca

@@ -1,22 +1,26 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { formatARS } from "../shared/format";
 import { repo } from "../shared/repo";
 import { useAsync } from "../shared/use-async";
+import { useStoreStatus } from "../shared/use-store-status";
 import { useAdmin } from "./auth";
 import { useAdminData } from "./orders-context";
 
-// Pestañas en el orden pedido. "Tienda" abre la pantalla de ajustes (/admin/ajustes).
+// Pestañas en el orden pedido. "Tienda" es el estado y las pausas; los ajustes (datos, portada,
+// categorías) cuelgan de ahí, así que la pestaña también queda marcada en /admin/ajustes.
 const tabs = [
   { to: "/admin/productos", label: "Productos" },
   { to: "/admin/pedidos", label: "Pedidos" },
   { to: "/admin/ventas", label: "Ventas" },
-  { to: "/admin/ajustes", label: "Tienda" },
+  { to: "/admin/tienda", label: "Tienda", also: "/admin/ajustes" },
 ];
 
 export function AdminLayout() {
   const { orders, settings, toast, dismissToast } = useAdminData();
   const user = useAdmin();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const status = useStoreStatus(settings);
   const setup = useAsync(() => repo.isInitialized());
   const newCount = orders.filter((o) => o.status === "nuevo").length;
 
@@ -47,14 +51,14 @@ export function AdminLayout() {
           {/* Estado de la tienda: lleva a la pestaña Tienda, donde se abre o se pausa */}
           {settings && (
             <Link
-              to="/admin/ajustes"
+              to="/admin/tienda"
               title="Ir a la pestaña Tienda"
               className={`mt-3 inline-flex min-h-11 items-center gap-2.5 border px-3 text-xs font-semibold uppercase tracking-[0.15em] ${
-                settings.storeOpen ? "border-green-400/60 text-green-300" : "border-calabaza-400 bg-calabaza-400/15 text-calabaza-400"
+                status?.open ? "border-green-400/60 text-green-300" : "border-calabaza-400 bg-calabaza-400/15 text-calabaza-400"
               }`}
             >
-              <span className={`h-2.5 w-2.5 rounded-full ${settings.storeOpen ? "bg-green-400" : "bg-calabaza-400"}`} />
-              {settings.storeOpen ? "Tienda abierta" : "Tienda pausada"}
+              <span className={`h-2.5 w-2.5 rounded-full ${status?.open ? "bg-green-400" : "bg-calabaza-400"}`} />
+              {status?.open ? "Tienda abierta" : "Tienda pausada"}
             </Link>
           )}
         </div>
@@ -67,7 +71,9 @@ export function AdminLayout() {
               to={t.to}
               className={({ isActive }) =>
                 `flex min-h-11 items-center justify-center gap-2 border px-2 text-xs font-semibold uppercase tracking-[0.15em] ${
-                  isActive ? "border-oro bg-oro/15 text-oro" : "border-oro/25 text-crema/80 hover:border-oro/60"
+                  isActive || (t.also && pathname.startsWith(t.also))
+                    ? "border-oro bg-oro/15 text-oro"
+                    : "border-oro/25 text-crema/80 hover:border-oro/60"
                 }`
               }
             >
@@ -90,7 +96,7 @@ export function AdminLayout() {
         <div className="border-b border-oro/40 bg-oro/10 px-4 py-3 text-center text-sm">
           Falta la configuración inicial de la tienda.{" "}
           <Link to="/admin/ajustes" className="font-semibold text-oro underline underline-offset-4">
-            Hacela en la pestaña Tienda
+            Hacela en Ajustes
           </Link>
         </div>
       )}

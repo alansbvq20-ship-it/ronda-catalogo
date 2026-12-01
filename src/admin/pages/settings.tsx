@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useOutletContext } from "react-router";
+import { Link, useOutletContext } from "react-router";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import type { Category } from "../../shared/types";
@@ -41,7 +41,6 @@ export function SettingsPage() {
         deliveryCost: number("deliveryCost"),
         freeDeliveryFrom: number("freeDeliveryFrom"),
         pickupInfo: String(form.get("pickupInfo") ?? "").trim(),
-        closedMessage: String(form.get("closedMessage") ?? "").trim(),
       });
       await reloadSettings();
     }, "Ajustes guardados.");
@@ -51,9 +50,12 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageTitle>Tienda</PageTitle>
-
-      {settings && <StoreSwitch storeOpen={settings.storeOpen} onChanged={reloadSettings} />}
+      <Link to="/admin/tienda" className="text-sm text-oro">
+        ← Tienda
+      </Link>
+      <div className="mt-2">
+        <PageTitle>Ajustes</PageTitle>
+      </div>
 
       {msg && (
         <p role="status" className={`mb-4 rounded-none p-3 text-sm ${msg.ok ? "border border-green-300/50 bg-green-400/10 text-green-200" : "border border-red-400/60 bg-red-950/40 text-red-200"}`}>
@@ -131,10 +133,6 @@ export function SettingsPage() {
                 Info de retiro
                 <input name="pickupInfo" defaultValue={settings.pickupInfo} placeholder="Retiro en Quilmes centro, de 10 a 18 h" className={inputClass} />
               </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Mensaje cuando la tienda está pausada
-                <input name="closedMessage" defaultValue={settings.closedMessage} className={inputClass} />
-              </label>
               <button disabled={busy} className="btn-oro justify-self-start px-5 py-2.5 disabled:opacity-50">
                 Guardar
               </button>
@@ -178,40 +176,6 @@ export function SettingsPage() {
         </Card>
       </div>
     </>
-  );
-}
-
-/** Abre o pausa la tienda (antes era el botón del encabezado; el encabezado ahora lleva acá). */
-function StoreSwitch({ storeOpen, onChanged }: { storeOpen: boolean; onChanged: () => Promise<void> | void }) {
-  const [switching, setSwitching] = useState(false);
-
-  async function toggle() {
-    const open = !storeOpen;
-    if (!open && !confirm("¿Pausar la tienda? El catálogo se va a ver, pero nadie va a poder enviar pedidos.")) return;
-    setSwitching(true);
-    try {
-      await repo.saveSettings({ storeOpen: open });
-      await onChanged();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "No se pudo cambiar.");
-    } finally {
-      setSwitching(false);
-    }
-  }
-
-  return (
-    <Card className={`mb-4 flex flex-wrap items-center justify-between gap-3 ${storeOpen ? "" : "border-calabaza-400"}`}>
-      <div>
-        <p className="etiqueta text-crema/70">Estado de la tienda</p>
-        <p className={`mt-1 flex items-center gap-2 font-display text-2xl font-semibold ${storeOpen ? "text-green-300" : "text-calabaza-400"}`}>
-          <span className={`h-2.5 w-2.5 rounded-full ${storeOpen ? "bg-green-400" : "bg-calabaza-400"}`} />
-          {storeOpen ? "Abierta: recibe pedidos" : "Pausada: solo se ve el catálogo"}
-        </p>
-      </div>
-      <button type="button" onClick={() => void toggle()} disabled={switching} className="btn-oro">
-        {storeOpen ? "Pausar tienda" : "Abrir tienda"}
-      </button>
-    </Card>
   );
 }
 

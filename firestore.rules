@@ -35,7 +35,29 @@ service cloud.firestore {
 
     match /settings/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      // Las fechas de las pausas tienen que ser Timestamp (no texto) y hay hasta 5 pausas
+      // programadas: más de 5 quedarían sin controlar en storeIsOpen().
+      allow write: if isAdmin() && validPauseSettings(request.resource.data);
+    }
+
+    function validPauseSettings(d) {
+      return (!('pausedUntil' in d) || d.pausedUntil == null || d.pausedUntil is timestamp)
+        && (!('pauses' in d) || (d.pauses is list && d.pauses.size() <= 5));
+    }
+
+    // ¿La tienda está tomando pedidos AHORA? Es la misma cuenta que hace src/shared/store-hours.ts
+    // (storeStatus), pero con la hora del servidor (request.time), que no se puede falsificar.
+    //   - Pausa manual: storeOpen distinto de true, hasta que llegue "pausedUntil" (si hay).
+    //   - Pausas programadas: pauses = [{ start, end }, ...] (hasta 5; inicio incluido, fin excluido).
+    function inPause(s, i) {
+      return ('pauses' in s) && s.pauses is list && s.pauses.size() > i
+        && s.pauses[i].start <= request.time && request.time < s.pauses[i].end;
+    }
+
+    function storeIsOpen(s) {
+      return (s.storeOpen == true
+              || (('pausedUntil' in s) && s.pausedUntil != null && request.time >= s.pausedUntil))
+        && !inPause(s, 0) && !inPause(s, 1) && !inPause(s, 2) && !inPause(s, 3) && !inPause(s, 4);
     }
 
     match /categories/{slug} {
@@ -85,8 +107,8 @@ service cloud.firestore {
       let counterAfter = getAfter(/databases/$(database)/documents/counters/orders).data;
       let settings = get(/databases/$(database)/documents/settings/store).data;
       return
-        // La tienda tiene que estar habilitada
-        settings.storeOpen == true
+        // La tienda tiene que estar abierta ahora (ni pausada a mano ni dentro de una pausa programada)
+        storeIsOpen(settings)
         // Número correlativo, usado como id del documento
         && o.number is int
         && orderId == string(o.number)

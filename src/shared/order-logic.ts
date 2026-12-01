@@ -12,6 +12,7 @@ import {
   type Settings,
 } from "./types";
 import type { NewOrderInput, OrderDraft } from "./repo/types";
+import { storeStatus } from "./store-hours";
 
 export function deliveryCost(settings: Settings, delivery: Delivery, subtotal: number) {
   if (delivery === "retiro") return 0;
@@ -118,8 +119,9 @@ export function prepareOrder(
   input: NewOrderInput,
   products: Product[],
   settings: Settings,
+  now: Date | number = Date.now(),
 ): { draft: OrderDraft } | { error: string } {
-  if (!settings.storeOpen) return { error: settings.closedMessage || "La tienda no está tomando pedidos en este momento." };
+  if (!storeStatus(settings, now).open) return { error: settings.closedMessage || "La tienda no está tomando pedidos en este momento." };
 
   const customerName = input.customerName.trim();
   const phone = input.phone.trim();

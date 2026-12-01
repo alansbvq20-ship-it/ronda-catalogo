@@ -31,6 +31,35 @@ import type { AdminUser, Repo } from "./types";
 
 const DEFAULT_SETTINGS: Settings = { ...seedSettings, whatsappNumber: "" };
 
+/** Pasa las fechas de la pausa (Timestamp de Firestore) a fechas ISO para el resto de la app. */
+function settingsFromFirestore(data: Record<string, unknown> | undefined): Settings {
+  const stamp = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : null);
+  const pauses = Array.isArray(data?.pauses) ? (data.pauses as { start?: unknown; end?: unknown }[]) : [];
+  return {
+    ...DEFAULT_SETTINGS,
+    ...(data as Partial<Settings> | undefined),
+    pausedUntil: stamp(data?.pausedUntil),
+    pauses: pauses.flatMap((p) => {
+      const start = stamp(p.start);
+      const end = stamp(p.end);
+      return start && end ? [{ start, end }] : [];
+    }),
+  };
+}
+
+/** Al guardar, las fechas ISO vuelven a ser Timestamp: así las reglas pueden compararlas con request.time. */
+function settingsToFirestore(changes: Partial<Settings>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...changes };
+  if ("pausedUntil" in changes) out.pausedUntil = changes.pausedUntil ? Timestamp.fromDate(new Date(changes.pausedUntil)) : null;
+  if ("pauses" in changes) {
+    out.pauses = (changes.pauses ?? []).map((p) => ({
+      start: Timestamp.fromDate(new Date(p.start)),
+      end: Timestamp.fromDate(new Date(p.end)),
+    }));
+  }
+  return out;
+}
+
 function toIso(value: unknown): string {
   if (value instanceof Timestamp) return value.toDate().toISOString();
   return new Date().toISOString(); // fecha todavía no confirmada por el servidor
@@ -106,7 +135,7 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
 
     async getSettings() {
       const snap = await getDoc(settingsRef);
-      return { ...DEFAULT_SETTINGS, ...(snap.data() as Partial<Settings> | undefined) };
+      return settingsFromFirestore(snap.data());
     },
 
     async listCategories() {
@@ -306,7 +335,7 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
     },
 
     async saveSettings(changes) {
-      await setDoc(settingsRef, changes, { merge: true }).catch((e) => {
+      await setDoc(settingsRef, settingsToFirestore(changes), { merge: true }).catch((e) => {
         throw friendly(e);
       });
     },

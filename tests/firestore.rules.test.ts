@@ -11,7 +11,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, collection, query, where, runTransaction, serverTimestamp, setDoc, updateDoc, type Firestore } from "firebase/firestore";
+import { doc, getDoc, getDocs, collection, query, where, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, type Firestore } from "firebase/firestore";
 
 let env: RulesTestEnvironment;
 
@@ -154,5 +154,78 @@ describe("pedidos", () => {
     await assertFails(updateDoc(doc(visitor(), "orders/999"), fix));
     await assertFails(updateDoc(doc(stranger(), "orders/999"), fix));
     await assertFails(updateDoc(doc(visitor(), "orders/999"), { source: "particular" }));
+  });
+});
+
+describe("pausas de la tienda", () => {
+  const ago = (hours: number) => Timestamp.fromDate(new Date(Date.now() - hours * 3_600_000));
+  const ahead = (hours: number) => Timestamp.fromDate(new Date(Date.now() + hours * 3_600_000));
+  const pause = (fromHours: number, toHours: number) => ({ start: ahead(fromHours), end: ahead(toHours) });
+
+  /** Cambia los ajustes de la tienda sin pasar por las reglas (como si ya estuvieran guardados). */
+  const setStore = (data: Record<string, unknown>) =>
+    env.withSecurityRulesDisabled((ctx) => setDoc(doc(fs(ctx), "settings/store"), { storeName: "Ronda", ...data }));
+
+  describe("pausa manual", () => {
+    it("pausada sin fecha de reapertura: no entran pedidos hasta que la reabras a mano", async () => {
+      await setStore({ storeOpen: false });
+      await assertFails(placeOrder(visitor()));
+    });
+    it("pausada hasta una fecha futura: no entran pedidos", async () => {
+      await setStore({ storeOpen: false, pausedUntil: ahead(2) });
+      await assertFails(placeOrder(visitor()));
+    });
+    it("pausada con la fecha de reapertura ya pasada: se reabre sola", async () => {
+      await setStore({ storeOpen: false, pausedUntil: ago(1) });
+      await assertSucceeds(placeOrder(visitor()));
+    });
+    it("con la tienda abierta, una fecha de reapertura vieja o futura no cambia nada", async () => {
+      await setStore({ storeOpen: true, pausedUntil: ahead(5) });
+      await assertSucceeds(placeOrder(visitor()));
+    });
+  });
+
+  describe("pausas programadas", () => {
+    it("dentro de una pausa no entran pedidos", async () => {
+      await setStore({ storeOpen: true, pauses: [{ start: ago(1), end: ahead(1) }] });
+      await assertFails(placeOrder(visitor()));
+    });
+    it("antes de que empiece o después de que termine, sí entran", async () => {
+      await setStore({ storeOpen: true, pauses: [pause(1, 3), { start: ago(5), end: ago(2) }] });
+      await assertSucceeds(placeOrder(visitor()));
+    });
+    it("se respeta cualquiera de las 5 pausas, incluida la última", async () => {
+      const done = { start: ago(10), end: ago(9) };
+      await setStore({ storeOpen: true, pauses: [done, done, done, done, { start: ago(1), end: ahead(1) }] });
+      await assertFails(placeOrder(visitor()));
+      await setStore({ storeOpen: true, pauses: [{ start: ago(1), end: ahead(1) }, done, done, done, done] });
+      await assertFails(placeOrder(visitor()));
+    });
+    it("una pausa programada también frena si la tienda figura como abierta, y una pausa manual frena aunque no haya programadas", async () => {
+      await setStore({ storeOpen: true, pauses: [{ start: ago(1), end: ahead(1) }] });
+      await assertFails(placeOrder(visitor()));
+      await setStore({ storeOpen: false, pauses: [] });
+      await assertFails(placeOrder(visitor()));
+    });
+    it("ajustes viejos sin pausas siguen funcionando", async () => {
+      await setStore({ storeOpen: true });
+      await assertSucceeds(placeOrder(visitor()));
+    });
+    it("el admin puede cargar un pedido particular aunque la tienda esté en pausa", async () => {
+      await setStore({ storeOpen: false });
+      await assertSucceeds(placeOrder(admin(), { source: "particular" }));
+    });
+  });
+
+  describe("quién puede cambiar las pausas", () => {
+    it("solo el admin, con fechas Timestamp y hasta 5 pausas", async () => {
+      const five = [pause(1, 2), pause(3, 4), pause(5, 6), pause(7, 8), pause(9, 10)];
+      await assertSucceeds(updateDoc(doc(admin(), "settings/store"), { storeOpen: false, pausedUntil: ahead(4), pauses: five }));
+      await assertSucceeds(updateDoc(doc(admin(), "settings/store"), { pausedUntil: null, pauses: [] }));
+      await assertFails(updateDoc(doc(admin(), "settings/store"), { pauses: [...five, pause(11, 12)] })); // 6 pausas
+      await assertFails(updateDoc(doc(admin(), "settings/store"), { pausedUntil: "2026-12-05T18:00:00Z" })); // texto, no Timestamp
+      await assertFails(updateDoc(doc(visitor(), "settings/store"), { pauses: [] }));
+      await assertFails(updateDoc(doc(stranger(), "settings/store"), { storeOpen: false, pausedUntil: ahead(1) }));
+    });
   });
 });

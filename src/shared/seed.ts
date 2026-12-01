@@ -162,6 +162,8 @@ export const seedProducts: Product[] = (
 export const seedSettings: Settings = {
   storeName: "Ronda",
   storeOpen: true,
+  pausedUntil: null,
+  pauses: [],
   closedMessage: "Estamos tomando un descanso. Volvemos pronto.",
   whatsappNumber: "5491100000000",
   deliveryCost: 6500,

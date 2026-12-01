@@ -5,6 +5,7 @@
 
 import { seedCategories, seedProducts, seedSettings } from "../seed";
 import { repriceOrder, stockDirection } from "../order-logic";
+import { storeStatus } from "../store-hours";
 import type { Category, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
 
@@ -94,7 +95,8 @@ export function createDemoRepo(): Repo {
     async insertOrder(draft) {
       await pause();
       const db = load();
-      if (!db.settings.storeOpen) throw new Error("La tienda no está tomando pedidos.");
+      // Los pedidos de catálogo respetan las pausas; los particulares los carga el admin y no.
+      if (draft.source !== "particular" && !storeStatus(db.settings).open) throw new Error("La tienda no está tomando pedidos.");
       const order: Order = {
         ...draft,
         id: String(db.nextNumber),

@@ -4,6 +4,7 @@ import { formatARS } from "../../shared/format";
 import { deliveryCost, prepareOrder, whatsappOrderText, whatsappUrl } from "../../shared/order-logic";
 import { ProductImage } from "../../shared/product-image";
 import { repo } from "../../shared/repo";
+import { useStoreStatus } from "../../shared/use-store-status";
 import { PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
@@ -23,6 +24,7 @@ function savedCustomer(): { name: string; phone: string; address: string } {
 
 export function CartPage() {
   const { settings } = useCatalog();
+  const status = useStoreStatus(settings);
   const { items, ready, subtotal, setQuantity, remove, clear } = useCart();
   const [delivery, setDelivery] = useState<Delivery>("envio");
   const [payment, setPayment] = useState<PaymentMethod>("transferencia");
@@ -222,10 +224,10 @@ export function CartPage() {
 
           <button
             type="submit"
-            disabled={sending || !settings.storeOpen}
+            disabled={sending || !status.open}
             className="btn-oro min-h-12 w-full"
           >
-            {!settings.storeOpen ? "La tienda está en pausa" : sending ? "Enviando…" : "Enviar pedido por WhatsApp"}
+            {!status.open ? "La tienda está en pausa" : sending ? "Enviando…" : "Enviar pedido por WhatsApp"}
           </button>
           <p className="-mt-2 text-center text-xs text-crema/70">Te confirmamos disponibilidad y pago por WhatsApp.</p>
         </form>

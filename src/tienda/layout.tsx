@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { formatARS } from "../shared/format";
 import { repo } from "../shared/repo";
+import { formatArgentina } from "../shared/store-hours";
+import { useStoreStatus } from "../shared/use-store-status";
 import { useCart } from "./cart";
 import { useCatalog } from "./catalog";
 import { BagIcon, CheckIcon, InstagramIcon } from "./icons";
@@ -11,6 +13,7 @@ const TAGLINE = "Mates, yerbas y accesorios seleccionados";
 
 export function Layout() {
   const { settings } = useCatalog();
+  const status = useStoreStatus(settings); // abierta o pausada ahora (pausa manual o programada)
   const { count, subtotal } = useCart();
   const { pathname } = useLocation();
   const [added, setAdded] = useState<string | null>(null);
@@ -43,9 +46,10 @@ export function Layout() {
           Modo demo: los pedidos se guardan en este navegador.
         </div>
       )}
-      {!settings.storeOpen ? (
+      {!status.open ? (
         <div className="border-b border-oro bg-oro/10 px-4 py-2.5 text-center text-sm text-crema">
-          {settings.closedMessage} Podés mirar el catálogo, pero por ahora no tomamos pedidos.
+          {settings.closedMessage}
+          {status.reopensAt && ` Volvemos el ${formatArgentina(status.reopensAt)}.`} Podés mirar el catálogo, pero por ahora no tomamos pedidos.
         </div>
       ) : (
         settings.announcement && (

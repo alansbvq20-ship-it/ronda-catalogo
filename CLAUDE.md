@@ -38,3 +38,9 @@ npm run deploy       # publica hosting + reglas en Firebase
 ```
 
 Antes de dar una tarea por terminada: `npm run build` y `npm test` sin errores. Si tocaste reglas, también `npm run test:rules`.
+
+## Git
+
+- Después de cada cambio que pida el dueño: `npm run build` y `npm test` sin errores, **commit con un mensaje claro en español** y `git push`. Salvo que el dueño diga lo contrario.
+- Nunca subir `.env.local` (lo cubre `*.local` del `.gitignore`). Antes del primer push de un cambio nuevo, confirmar con `git ls-files | grep env`.
+- Si el push es rechazado porque el remoto tiene cambios, traerlos con `git pull --no-rebase` y combinarlos sin perder nada local; no usar `--force`.

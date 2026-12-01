@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { useAdminData } from "../orders-context";
 import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
-import { hasPriceToConfirm, lineTotal, normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
+import { directionsUrl, hasPriceToConfirm, lineTotal, normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import {
@@ -25,6 +26,7 @@ const NEXT: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>>
 export function OrderPage() {
   const { id = "" } = useParams();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
+  const { settings } = useAdminData();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const products = useAsync(() => repo.listProducts({ all: true }));
@@ -159,6 +161,11 @@ export function OrderPage() {
         </p>
         {order.notes && <p className="rounded-none bg-oro/5 p-2 text-sm">“{order.notes}”</p>}
         <div className="mt-1 flex flex-wrap gap-2">
+          {order.delivery === "envio" && order.address.trim() && (
+            <a href={directionsUrl(order.address, settings?.defaultLocality)} target="_blank" rel="noreferrer" className="btn-oro px-4 py-2">
+              Cómo llegar
+            </a>
+          )}
           <a href={wa(`¡Hola ${firstName}! Te escribimos por tu pedido #${order.number}.`)} target="_blank" rel="noreferrer" className="btn-oro px-4 py-2">
             WhatsApp
           </a>

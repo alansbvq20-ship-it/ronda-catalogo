@@ -2,7 +2,11 @@
 import { describe, expect, it } from "vitest";
 import {
   hasPriceToConfirm,
-  mapsUrl,
+  destinationText,
+  directionsUrl,
+  isPendingDelivery,
+  MAX_ROUTE_STOPS,
+  routeUrl,
   matchesOrderSearch,
   neededByProduct,
   needsWhatsappNudge,
@@ -278,7 +282,64 @@ describe("filtros y buscador de pedidos", () => {
 
 describe("links del pedido", () => {
   it("Cómo llegar abre Google Maps con la dirección codificada", () => {
-    expect(mapsUrl(" Calle 123, Quilmes ")).toBe("https://www.google.com/maps/search/?api=1&query=Calle%20123%2C%20Quilmes");
+    expect(directionsUrl(" Calle 123, Quilmes ", "Quilmes, Buenos Aires")).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=Calle%20123%2C%20Quilmes%2C%20Argentina&travelmode=driving",
+    );
+  });
+
+  it("el destino es dirección + localidad + Argentina, sin repetir lo que ya está", () => {
+    expect(destinationText("Mitre 500", "Quilmes, Buenos Aires")).toBe("Mitre 500, Quilmes, Buenos Aires, Argentina");
+    expect(destinationText("Mitre 500, Quilmes", "Quilmes, Buenos Aires")).toBe("Mitre 500, Quilmes, Argentina");
+    expect(destinationText("Mitre 500 QUILMES", "Quilmes, Buenos Aires")).toBe("Mitre 500 QUILMES, Argentina");
+    expect(destinationText("Mitre 500, Bernal, Argentina", "Quilmes, Buenos Aires")).toBe("Mitre 500, Bernal, Argentina, Quilmes, Buenos Aires");
+    expect(destinationText("  Mitre   500 ", "")).toBe("Mitre 500, Argentina");
+    expect(destinationText("Av. Belgrano 100, Córdoba", "Cordoba, Córdoba")).toBe("Av. Belgrano 100, Córdoba, Argentina"); // sin tildes
+  });
+
+  it("el link usa navegación en auto (dir), no búsqueda", () => {
+    const url = directionsUrl("Mitre 500", "Quilmes, Buenos Aires");
+    expect(url).toContain("/maps/dir/?api=1&destination=");
+    expect(url).toContain("&travelmode=driving");
+    expect(url).not.toContain("search");
+    expect(url).not.toContain("origin"); // sin origen: sale de la ubicación actual
+  });
+
+  it("la ruta del día: la última es el destino y las otras son waypoints separados con |", () => {
+    const r = routeUrl(["Mitre 500", "Belgrano 10, Bernal", "Sarmiento 3"], "Quilmes, Buenos Aires")!;
+    expect(r.stops).toBe(3);
+    expect(r.skipped).toBe(0);
+    expect(r.url).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=Sarmiento%203%2C%20Quilmes%2C%20Buenos%20Aires%2C%20Argentina" +
+        "&waypoints=Mitre%20500%2C%20Quilmes%2C%20Buenos%20Aires%2C%20Argentina%7CBelgrano%2010%2C%20Bernal%2C%20Quilmes%2C%20Buenos%20Aires%2C%20Argentina&travelmode=driving",
+    );
+  });
+
+  it("una sola entrega no lleva waypoints; sin entregas no hay ruta", () => {
+    expect(routeUrl(["Mitre 500"], "Quilmes")!.url).not.toContain("waypoints");
+    expect(routeUrl([], "Quilmes")).toBeNull();
+    expect(routeUrl(["  ", ""], "Quilmes")).toBeNull();
+  });
+
+  it("con más de 10 paradas arma la ruta con las primeras 10 y cuenta las que quedaron afuera", () => {
+    const addresses = Array.from({ length: 13 }, (_, i) => `Calle ${i + 1}`);
+    const r = routeUrl(addresses, "Quilmes")!;
+    expect(MAX_ROUTE_STOPS).toBe(10);
+    expect(r.stops).toBe(10);
+    expect(r.skipped).toBe(3);
+    expect(r.url).toContain("destination=Calle%2010%2C");
+    expect(r.url).not.toContain("Calle%2011");
+    expect(r.url.split("%7C")).toHaveLength(9); // 9 paradas intermedias
+  });
+
+  it("entregas pendientes: solo envío, confirmado o preparado, con dirección", () => {
+    const o = (extra: Partial<Order>) => aOrder({ delivery: "envio", status: "confirmado", ...extra });
+    expect(isPendingDelivery(o({}))).toBe(true);
+    expect(isPendingDelivery(o({ status: "preparado" }))).toBe(true);
+    expect(isPendingDelivery(o({ status: "nuevo" }))).toBe(false);
+    expect(isPendingDelivery(o({ status: "entregado" }))).toBe(false);
+    expect(isPendingDelivery(o({ status: "cancelado" }))).toBe(false);
+    expect(isPendingDelivery(o({ delivery: "retiro" }))).toBe(false);
+    expect(isPendingDelivery(o({ address: "  " }))).toBe(false);
   });
 
   it("el mensaje para escribirle al cliente cambia según el estado", () => {

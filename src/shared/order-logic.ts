@@ -313,9 +313,53 @@ export function needsWhatsappNudge(order: Pick<Order, "source" | "status" | "cre
   );
 }
 
-/** Abre Google Maps con la dirección ya buscada. */
-export function mapsUrl(address: string) {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.trim())}`;
+// ---------- Cómo llegar y ruta del día (Google Maps) ----------
+
+/** Google Maps permite hasta 9 paradas intermedias + el destino final: 10 paradas por recorrido. */
+export const MAX_ROUTE_STOPS = 10;
+
+const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/**
+ * Lo que se le pasa a Google Maps para que encuentre bien la dirección:
+ * dirección + localidad + "Argentina".
+ * Los pedidos guardan la dirección en un solo campo ("Calle 123, Quilmes"). Si ya trae la localidad
+ * (o la de Ajustes aparece en el texto) no se repite; si no, se agrega la "Localidad por defecto" de Ajustes.
+ */
+export function destinationText(address: string, defaultLocality = "") {
+  const parts = [address.trim().replace(/\s+/g, " ")];
+  const locality = defaultLocality.trim();
+  const mainLocality = normalize(locality.split(",")[0]); // "Quilmes, Buenos Aires" -> "quilmes"
+  if (locality && !(mainLocality && normalize(parts[0]).includes(mainLocality))) parts.push(locality);
+  if (!/argentina/i.test(parts.join(" "))) parts.push("Argentina");
+  return parts.join(", ");
+}
+
+/** "Cómo llegar": navegación en auto hasta la dirección, saliendo de la ubicación actual. */
+export function directionsUrl(address: string, defaultLocality = "") {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destinationText(address, defaultLocality))}&travelmode=driving`;
+}
+
+/**
+ * Un solo recorrido con varias entregas, en el orden dado: la última es el destino y las demás, paradas
+ * intermedias (waypoints). Máximo 10 paradas; si hay más, usa las primeras 10 y avisa cuántas quedaron afuera.
+ */
+export function routeUrl(addresses: string[], defaultLocality = ""): { url: string; stops: number; skipped: number } | null {
+  const all = addresses.map((a) => a.trim()).filter(Boolean);
+  if (all.length === 0) return null;
+  const used = all.slice(0, MAX_ROUTE_STOPS).map((a) => destinationText(a, defaultLocality));
+  const destination = used[used.length - 1];
+  const waypoints = used.slice(0, -1);
+  const url =
+    `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}` +
+    (waypoints.length ? `&waypoints=${waypoints.map(encodeURIComponent).join("%7C")}` : "") +
+    `&travelmode=driving`;
+  return { url, stops: used.length, skipped: all.length - used.length };
+}
+
+/** Entregas pendientes para la ruta del día: pedidos con envío, confirmados o preparados. */
+export function isPendingDelivery(order: Pick<Order, "delivery" | "status" | "address">) {
+  return order.delivery === "envio" && (order.status === "confirmado" || order.status === "preparado") && order.address.trim() !== "";
 }
 
 /** Busca por número de pedido, nombre o celular (con o sin guiones y espacios). */

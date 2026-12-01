@@ -33,6 +33,7 @@ export type Settings = {
   deliveryCost: number; // 0 = gratis o a coordinar
   freeDeliveryFrom: number; // 0 = nunca
   pickupInfo: string; // "Retiro en Quilmes centro, de 10 a 18 h"
+  defaultLocality: string; // "Quilmes, Buenos Aires": se agrega a las direcciones de los pedidos para "Cómo llegar"
   // ---- Portada (se edita en Ajustes > Portada) ----
   announcement: string; // barra de arriba: "Envío gratis desde $60.000"
   heroTitle: string;

@@ -4,6 +4,7 @@ import { matchesOrderSearch, ORDER_FILTERS } from "../../shared/order-logic";
 import type { OrderSource } from "../../shared/types";
 import { useAdminData } from "../orders-context";
 import { OrderCard } from "../order-card";
+import { RoutePlanner } from "../route-planner";
 import { Card, PageTitle, inputClass } from "../ui";
 
 const SOURCES: { key: OrderSource; label: string }[] = [
@@ -44,6 +45,8 @@ export function OrdersPage() {
       >
         Pedidos
       </PageTitle>
+
+      <RoutePlanner orders={orders} defaultLocality={settings?.defaultLocality ?? ""} />
 
       {ordersError && (
         <p className="mb-4 border border-red-400/60 bg-red-950/40 p-3 text-sm text-red-200">{ordersError}</p>

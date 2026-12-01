@@ -4,7 +4,7 @@ import { formatARS } from "../shared/format";
 import {
   hasPriceToConfirm,
   lineTotal,
-  mapsUrl,
+  directionsUrl,
   needsWhatsappNudge,
   normalizeArPhone,
   PRICE_ON_REQUEST,
@@ -15,10 +15,12 @@ import {
 } from "../shared/order-logic";
 import { repo } from "../shared/repo";
 import { PAYMENT_LABEL, type Order } from "../shared/types";
+import { useAdminData } from "./orders-context";
 import { Card, PaidBadge, StatusBadge, formatDateTime, timeAgo } from "./ui";
 
 /** Un pedido como tarjeta, con todo lo necesario para atenderlo sin entrar al detalle. */
 export function OrderCard({ order, storeName }: { order: Order; storeName: string }) {
+  const { settings } = useAdminData();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -193,7 +195,7 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
           Escribirle
         </a>
         {delivery && (
-          <a href={mapsUrl(order.address)} target="_blank" rel="noreferrer" className="btn-oro">
+          <a href={directionsUrl(order.address, settings?.defaultLocality)} target="_blank" rel="noreferrer" className="btn-oro">
             Cómo llegar
           </a>
         )}

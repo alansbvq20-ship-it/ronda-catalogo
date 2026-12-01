@@ -41,6 +41,7 @@ export function SettingsPage() {
         deliveryCost: number("deliveryCost"),
         freeDeliveryFrom: number("freeDeliveryFrom"),
         pickupInfo: String(form.get("pickupInfo") ?? "").trim(),
+        defaultLocality: String(form.get("defaultLocality") ?? "").trim(),
       });
       await reloadSettings();
     }, "Ajustes guardados.");
@@ -132,6 +133,13 @@ export function SettingsPage() {
               <label className="grid gap-1 text-sm font-medium">
                 Info de retiro
                 <input name="pickupInfo" defaultValue={settings.pickupInfo} placeholder="Retiro en Quilmes centro, de 10 a 18 h" className={inputClass} />
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Localidad por defecto
+                <input name="defaultLocality" defaultValue={settings.defaultLocality} placeholder="Quilmes, Buenos Aires" className={inputClass} />
+                <span className="text-xs font-normal text-crema/70">
+                  Se agrega a las direcciones de los pedidos para que "Cómo llegar" las encuentre bien (si el pedido ya trae la localidad, no se repite).
+                </span>
               </label>
               <button disabled={busy} className="btn-oro justify-self-start px-5 py-2.5 disabled:opacity-50">
                 Guardar

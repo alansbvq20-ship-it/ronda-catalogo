@@ -20,6 +20,12 @@
   --color-crema: #f7f2e8;
   --color-tinta: #1f2a1d;
 
+  /* Colores de la TIENDA (oscura, en verdes de la marca). Se cambian acá y listo.
+     Reusa crema (texto), yerba-900 (#22341f) y calabaza-400 (acento secundario). */
+  --color-noche: #16231a; /* fondo */
+  --color-panel: #22341f; /* superficies: barra fija, visor, campos, fichas */
+  --color-oro: #c9a66b; /* acento: botones, títulos de sección, líneas */
+
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
 }

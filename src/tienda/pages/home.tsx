@@ -97,7 +97,7 @@ export function HomePage() {
         <nav
           ref={navRef}
           aria-label="Categorías"
-          className="sticky top-0 z-30 mt-6 border-y border-oro/20 bg-noche/95 px-3 py-1 backdrop-blur"
+          className="sticky top-0 z-30 mt-6 border-y border-oro/20 bg-panel/95 px-3 py-1 backdrop-blur"
         >
           <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-x-1">
             {sections.map((s) => (

@@ -59,7 +59,7 @@ function Lightbox({ product, onClose }: { product: Product; onClose: () => void 
       aria-modal="true"
       aria-label={product.name}
       onClick={onClose}
-      className="animate-fade-in fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/90 p-4"
+      className="animate-fade-in fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-panel/95 p-4"
     >
       <button
         type="button"
@@ -107,7 +107,7 @@ export function ProductRow({ product }: { product: Product }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {(product.featured || lowStock) && !soldOut && (
-          <p className="mb-0.5 text-xs font-medium uppercase tracking-[0.15em] text-oro">
+          <p className={`mb-0.5 text-xs font-medium uppercase tracking-[0.15em] ${lowStock ? "text-calabaza-400" : "text-oro"}`}>
             {lowStock ? "Últimas unidades" : "Destacado"}
           </p>
         )}
@@ -119,7 +119,7 @@ export function ProductRow({ product }: { product: Product }) {
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3">
           <span className="text-base font-medium tabular-nums text-crema">{formatARS(product.price)}</span>
           {soldOut ? (
-            <span className="text-xs font-medium uppercase tracking-[0.15em] text-crema/60">Sin stock</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.15em] text-calabaza-400">Sin stock</span>
           ) : inCart > 0 ? (
             <Stepper
               quantity={inCart}

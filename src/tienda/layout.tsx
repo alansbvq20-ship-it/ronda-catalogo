@@ -100,7 +100,7 @@ export function Layout() {
 
       {/* Barra fija abajo en el celular cuando hay productos en el pedido */}
       {count > 0 && pathname !== "/carrito" && (
-        <div className="sticky bottom-0 z-30 border-t border-oro bg-noche pb-[env(safe-area-inset-bottom)] sm:hidden">
+        <div className="sticky bottom-0 z-30 border-t border-oro bg-panel pb-[env(safe-area-inset-bottom)] sm:hidden">
           <Link
             to="/carrito"
             className="flex min-h-14 items-center justify-center text-xs font-semibold uppercase tracking-[1.5px] text-oro active:bg-oro active:text-noche"

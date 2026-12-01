@@ -52,7 +52,7 @@ export function ProductPage() {
           {product.description && <p className="text-base leading-relaxed text-crema/80 sm:text-lg">{product.description}</p>}
 
           {product.stock === 0 ? (
-            <p className="border border-oro/30 px-4 py-3 text-center text-sm text-crema/80">Sin stock por ahora.</p>
+            <p className="border border-calabaza-400/60 px-4 py-3 text-center text-sm font-medium text-calabaza-400">Sin stock por ahora.</p>
           ) : (
             <div className="flex items-stretch gap-3">
               <Stepper
@@ -96,12 +96,12 @@ export function ProductPage() {
             </p>
           )}
           {product.stock !== null && product.stock > 0 && product.stock <= 3 && (
-            <p className="text-sm text-oro">¡Quedan solo {product.stock}!</p>
+            <p className="text-sm font-medium text-calabaza-400">¡Quedan solo {product.stock}!</p>
           )}
         </div>
       </div>
 
-      <ul className="mt-10 grid gap-3 border border-oro/20 p-5 text-sm text-crema/80 sm:grid-cols-3">
+      <ul className="mt-10 grid gap-3 border border-oro/20 bg-panel p-5 text-sm text-crema/80 sm:grid-cols-3">
         <li>
           <span className="text-oro">✓</span> Elegís y nos mandás el pedido por WhatsApp
         </li>

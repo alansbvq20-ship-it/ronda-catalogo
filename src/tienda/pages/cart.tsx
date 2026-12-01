@@ -123,7 +123,7 @@ export function CartPage() {
 
       <div className="mt-6 grid gap-8 md:grid-cols-[3fr_2fr]">
         {/* Productos */}
-        <ul className="h-fit min-w-0 divide-y divide-oro/15 border border-oro/20">
+        <ul className="h-fit min-w-0 divide-y divide-oro/15 border border-oro/20 bg-panel">
           {items.map((item) => (
             <li key={item.productId} className="flex items-center gap-3 p-3">
               <Link to={`/p/${item.slug}`} className="w-16 shrink-0 overflow-hidden border border-oro/25">
@@ -163,9 +163,9 @@ export function CartPage() {
             {(["envio", "retiro"] as const).map((value) => (
               <label
                 key={value}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 border p-3 ${delivery === value ? "border-oro bg-oro/10" : "border-oro/30"}`}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 border p-3 ${delivery === value ? "border-oro bg-oro/10" : "border-oro/60"}`}
               >
-                <input type="radio" name="delivery" checked={delivery === value} onChange={() => setDelivery(value)} className="h-4 w-4 accent-[#c9a66b]" />
+                <input type="radio" name="delivery" checked={delivery === value} onChange={() => setDelivery(value)} className="h-4 w-4 accent-oro" />
                 <span className="text-sm font-medium">{value === "envio" ? "Envío a domicilio" : "Retiro"}</span>
               </label>
             ))}
@@ -184,7 +184,7 @@ export function CartPage() {
                   type="button"
                   key={m}
                   onClick={() => setPayment(m)}
-                  className={`min-h-11 border px-4 py-2.5 text-sm ${payment === m ? "border-oro bg-oro font-semibold text-noche" : "border-oro/40 text-crema"}`}
+                  className={`min-h-11 border px-4 py-2.5 text-sm ${payment === m ? "border-oro bg-oro font-semibold text-noche" : "border-oro/60 text-crema"}`}
                 >
                   {PAYMENT_LABEL[m]}
                 </button>

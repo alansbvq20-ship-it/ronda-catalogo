@@ -167,4 +167,10 @@ export const seedSettings: Settings = {
   deliveryCost: 6500,
   freeDeliveryFrom: 60000,
   pickupInfo: "Retiro sin cargo en Quilmes. Coordinamos día y horario por WhatsApp.",
+  announcement: "Envío gratis desde $60.000 · Pedí por WhatsApp",
+  heroTitle: "Todo para tu ronda de mate",
+  heroSubtitle: "Mates curados a mano, yerbas elegidas y accesorios que duran.",
+  heroImage: null,
+  logo: null,
+  instagram: "",
 };

@@ -1,10 +1,20 @@
 // Achica y comprime una foto en el navegador antes de guardarla.
 // Como usamos el plan gratis de Firebase (sin Cloud Storage), la foto se guarda
-// dentro del documento del producto en Firestore, que tiene un límite de 1 MB.
-// Apuntamos a menos de 250 KB: carga rápido y entra de sobra.
+// dentro de un documento de Firestore, que tiene un límite de 1 MB.
 
-const MAX_SIDE = 900; // px
-const MAX_BYTES = 250 * 1024;
+type Options = {
+  width: number; // tamaño final (recorta al centro para respetar la proporción)
+  height: number;
+  maxBytes: number;
+  background?: string; // fondo para PNG con transparencia (null = conservar transparencia)
+};
+
+/** Foto de producto: cuadrada, hasta 900 px, menos de 250 KB. */
+export const PRODUCT_IMAGE: Options = { width: 900, height: 900, maxBytes: 250 * 1024, background: "#ffffff" };
+/** Portada de la tienda: apaisada 16:9, hasta 1600 px, menos de 400 KB. */
+export const HERO_IMAGE: Options = { width: 1600, height: 900, maxBytes: 400 * 1024, background: "#000000" };
+/** Logo: cuadrado chico, conserva transparencia (PNG/WebP). */
+export const LOGO_IMAGE: Options = { width: 256, height: 256, maxBytes: 80 * 1024 };
 
 function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -19,31 +29,40 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   });
 }
 
-export async function compressImage(file: File): Promise<string> {
+export async function compressImage(file: File, options: Options = PRODUCT_IMAGE): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("El archivo tiene que ser una imagen.");
   const img = await loadImage(file);
 
-  // Recorte cuadrado centrado (las tarjetas del catálogo son cuadradas)
-  const side = Math.min(img.naturalWidth, img.naturalHeight);
-  const sx = (img.naturalWidth - side) / 2;
-  const sy = (img.naturalHeight - side) / 2;
+  // Recorte centrado con la proporción pedida
+  const ratio = options.width / options.height;
+  let sw = img.naturalWidth;
+  let sh = sw / ratio;
+  if (sh > img.naturalHeight) {
+    sh = img.naturalHeight;
+    sw = sh * ratio;
+  }
+  const sx = (img.naturalWidth - sw) / 2;
+  const sy = (img.naturalHeight - sh) / 2;
 
-  let size = Math.min(MAX_SIDE, side);
+  let scale = Math.min(1, options.width / sw);
   for (let attempt = 0; attempt < 6; attempt++) {
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
+    canvas.width = Math.round(sw * scale);
+    canvas.height = Math.round(sh * scale);
     const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#ffffff"; // fondo blanco para PNG con transparencia
-    ctx.fillRect(0, 0, size, size);
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    if (options.background) {
+      ctx.fillStyle = options.background;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     for (const quality of [0.82, 0.7, 0.58]) {
       let data = canvas.toDataURL("image/webp", quality);
-      // Safari viejo no genera WebP: devuelve PNG. En ese caso usamos JPEG.
-      if (!data.startsWith("data:image/webp")) data = canvas.toDataURL("image/jpeg", quality);
-      if (data.length * 0.75 <= MAX_BYTES) return data;
+      // Safari viejo no genera WebP: devuelve PNG. Si no hace falta transparencia, usamos JPEG.
+      if (!data.startsWith("data:image/webp") && options.background) data = canvas.toDataURL("image/jpeg", quality);
+      if (data.length * 0.75 <= options.maxBytes) return data;
     }
-    size = Math.round(size * 0.8);
+    scale *= 0.8;
   }
-  throw new Error("No pudimos achicar la foto lo suficiente. Probá con otra.");
+  throw new Error("No pudimos achicar la imagen lo suficiente. Probá con otra.");
 }

@@ -33,7 +33,11 @@ function fresh(): Db {
 function load(): Db {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as Db;
+    if (raw) {
+      const db = JSON.parse(raw) as Db;
+      db.settings = { ...seedSettings, ...db.settings }; // completa campos nuevos
+      return db;
+    }
   } catch {
     // datos corruptos: empezamos de nuevo
   }

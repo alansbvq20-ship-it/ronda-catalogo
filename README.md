@@ -69,6 +69,7 @@ npx firebase deploy --only firestore:rules
 1. Corré `npm run dev` y entrá a http://localhost:5173/admin con tu usuario.
 2. En **Ajustes → Configuración inicial**, elegí *Crear con productos de ejemplo* o *Crear vacía*.
 3. En **Ajustes → Tienda**, cargá tu **número de WhatsApp** (por ejemplo `5491123456789`), el costo de envío y la info de retiro.
+4. En **Ajustes → Portada de la tienda**, subí una foto de portada y tu logo, y completá el título, la barra de anuncio y tu Instagram.
 
 ---
 
@@ -143,6 +144,11 @@ Como la web habla directo con Firestore desde el navegador, **las reglas (`fires
 - **El panel avisa** si el precio de un pedido no coincide con el del catálogo. Sin un servidor no se puede impedir que alguien manipule el precio desde su navegador, pero como confirmás todo por WhatsApp, lo ves antes de cobrar.
 
 ---
+
+## Seguir desarrollando con Claude Code
+
+- `CLAUDE.md` le explica a Claude Code cómo está armado el proyecto. Lo lee solo cuando lo abrís en esta carpeta.
+- `PROMPTS.md` tiene prompts listos para copiar: rediseño, variantes, ofertas, descuentos, exportar ventas y más.
 
 ## Comandos
 

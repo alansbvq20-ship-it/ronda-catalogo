@@ -78,6 +78,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       count: items.reduce((n, i) => n + i.quantity, 0),
       subtotal: items.reduce((n, i) => n + i.price * i.quantity, 0),
       add: (item, quantity = 1) => {
+        // Aviso para mostrar el cartelito "Agregaste…" (lo escucha el layout)
+        window.dispatchEvent(new CustomEvent("ronda-added", { detail: item.name }));
         const prev = read();
         const found = prev.find((i) => i.productId === item.productId);
         write(

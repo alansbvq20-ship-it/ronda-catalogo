@@ -27,6 +27,13 @@ export type Settings = {
   deliveryCost: number; // 0 = gratis o a coordinar
   freeDeliveryFrom: number; // 0 = nunca
   pickupInfo: string; // "Retiro en Quilmes centro, de 10 a 18 h"
+  // ---- Portada (se edita en Ajustes > Portada) ----
+  announcement: string; // barra de arriba: "Envío gratis desde $60.000"
+  heroTitle: string;
+  heroSubtitle: string;
+  heroImage: string | null; // foto de portada (data URL) o null = ilustración
+  logo: string | null; // logo cuadrado (data URL) o null = nombre en texto
+  instagram: string; // usuario, sin @
 };
 
 export type Delivery = "retiro" | "envio";

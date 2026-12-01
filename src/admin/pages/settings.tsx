@@ -7,6 +7,7 @@ import { useAdmin } from "../auth";
 import { useAdminData } from "../orders-context";
 import { Card, PageTitle, inputClass } from "../ui";
 import { slugify } from "../../shared/slug";
+import { HERO_IMAGE, LOGO_IMAGE, compressImage } from "../image";
 
 export function SettingsPage() {
   const admin = useAdmin();
@@ -139,6 +140,8 @@ export function SettingsPage() {
           </Card>
         )}
 
+        {settings && <Portada key={settings.heroImage?.length ?? 0} onMessage={setMsg} />}
+
         <Categories onMessage={setMsg} />
 
         {/* App */}
@@ -242,6 +245,116 @@ function Categories({ onMessage }: { onMessage: (m: { ok: boolean; text: string 
           Agregar
         </button>
       </div>
+    </Card>
+  );
+}
+
+/** Lo que se ve arriba de todo en la tienda: anuncio, portada, logo e Instagram. */
+function Portada({ onMessage }: { onMessage: (m: { ok: boolean; text: string }) => void }) {
+  const { settings, reloadSettings } = useAdminData();
+  const [hero, setHero] = useState<string | null>(settings?.heroImage ?? null);
+  const [logo, setLogo] = useState<string | null>(settings?.logo ?? null);
+  const [busy, setBusy] = useState(false);
+  if (!settings) return null;
+
+  async function pick(file: File | undefined, kind: "hero" | "logo") {
+    if (!file) return;
+    try {
+      const data = await compressImage(file, kind === "hero" ? HERO_IMAGE : LOGO_IMAGE);
+      if (kind === "hero") setHero(data);
+      else setLogo(data);
+    } catch (e) {
+      onMessage({ ok: false, text: e instanceof Error ? e.message : "No se pudo usar la imagen." });
+    }
+  }
+
+  async function save(form: FormData) {
+    setBusy(true);
+    try {
+      await repo.saveSettings({
+        announcement: String(form.get("announcement") ?? "").trim(),
+        heroTitle: String(form.get("heroTitle") ?? "").trim() || "Bienvenidos",
+        heroSubtitle: String(form.get("heroSubtitle") ?? "").trim(),
+        instagram: String(form.get("instagram") ?? "").trim().replace(/^@/, "").replace(/.*instagram\.com\//, "").replace(/\/.*$/, ""),
+        heroImage: hero,
+        logo,
+      });
+      await reloadSettings();
+      onMessage({ ok: true, text: "Portada guardada. Recargá la tienda para verla." });
+    } catch (e) {
+      onMessage({ ok: false, text: e instanceof Error ? e.message : "No se pudo guardar." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }} className="grid gap-3">
+        <h2 className="font-semibold">Portada de la tienda</h2>
+
+        {/* Vista previa */}
+        <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-yerba-900">
+          {hero && <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+          <div className="absolute bottom-3 left-3 right-3 text-crema">
+            <p className="font-display text-xl leading-tight">{settings.heroTitle}</p>
+            <p className="text-xs opacity-80">{settings.heroSubtitle}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-3 text-sm">
+          <label className="cursor-pointer rounded-full px-4 py-2 ring-1 ring-black/15">
+            {hero ? "Cambiar foto de portada" : "Subir foto de portada"}
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0], "hero")} />
+          </label>
+          {hero && (
+            <button type="button" onClick={() => setHero(null)} className="text-black/50 underline">
+              Quitar (usar ilustración)
+            </button>
+          )}
+        </div>
+        <p className="-mt-1 text-xs text-black/40">Ideal: foto horizontal con lugar libre a la izquierda o abajo para el texto.</p>
+
+        <label className="grid gap-1 text-sm font-medium">
+          Título
+          <input name="heroTitle" defaultValue={settings.heroTitle} className={inputClass} />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          Bajada
+          <input name="heroSubtitle" defaultValue={settings.heroSubtitle} className={inputClass} />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          Barra de anuncio (arriba de todo)
+          <input name="announcement" defaultValue={settings.announcement} placeholder="Envío gratis desde $60.000" className={inputClass} />
+          <span className="text-xs font-normal text-black/50">Dejala vacía para no mostrar la barra.</span>
+        </label>
+
+        <div className="grid grid-cols-[auto_1fr] items-center gap-3">
+          <div className="h-14 w-14 overflow-hidden rounded-full bg-stone-100 ring-1 ring-black/10">
+            {logo && <img src={logo} alt="Logo" className="h-full w-full object-cover" />}
+          </div>
+          <div className="flex flex-wrap gap-3 text-sm">
+            <label className="cursor-pointer rounded-full px-4 py-2 ring-1 ring-black/15">
+              {logo ? "Cambiar logo" : "Subir logo"}
+              <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0], "logo")} />
+            </label>
+            {logo && (
+              <button type="button" onClick={() => setLogo(null)} className="text-black/50 underline">
+                Quitar
+              </button>
+            )}
+          </div>
+        </div>
+
+        <label className="grid gap-1 text-sm font-medium">
+          Instagram
+          <input name="instagram" defaultValue={settings.instagram} placeholder="@tutienda" className={inputClass} />
+        </label>
+
+        <button disabled={busy} className="justify-self-start rounded-full bg-yerba-700 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50">
+          {busy ? "Guardando…" : "Guardar portada"}
+        </button>
+      </form>
     </Card>
   );
 }

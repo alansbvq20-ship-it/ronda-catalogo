@@ -120,36 +120,36 @@ export function CartPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6">
-      <h1 className="font-display text-3xl">Mi pedido</h1>
+    <div className="mx-auto max-w-5xl px-4 py-5 sm:py-6">
+      <h1 className="font-display text-2xl sm:text-3xl">Mi pedido</h1>
 
       <div className="mt-6 grid gap-8 md:grid-cols-[3fr_2fr]">
         {/* Productos */}
-        <ul className="h-fit divide-y divide-black/10 rounded-2xl bg-white ring-1 ring-black/5">
+        <ul className="h-fit min-w-0 divide-y divide-black/10 rounded-2xl bg-white ring-1 ring-black/5">
           {items.map((item) => (
             <li key={item.productId} className="flex items-center gap-3 p-3">
               <Link to={`/p/${item.slug}`} className="w-16 shrink-0 overflow-hidden rounded-xl">
                 <ProductImage name={item.name} category={item.category} image={item.image} className="aspect-square w-full" />
               </Link>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{item.name}</p>
+                <p className="line-clamp-2 break-words font-medium leading-snug">{item.name}</p>
                 <p className="text-sm text-black/60">{formatARS(item.price)}</p>
-                <button onClick={() => remove(item.productId)} className="text-xs text-calabaza-600 hover:underline">
+                <button onClick={() => remove(item.productId)} className="-ml-1 py-2.5 pl-1 pr-3 text-xs text-calabaza-600 hover:underline">
                   Quitar
                 </button>
               </div>
-              <div className="flex items-center rounded-full ring-1 ring-black/15">
+              <div className="flex shrink-0 items-center rounded-full ring-1 ring-black/15">
                 <button
-                  className="px-3 py-1.5 disabled:opacity-30"
+                  className="h-11 w-10 disabled:opacity-30"
                   onClick={() => setQuantity(item.productId, item.quantity - 1)}
                   disabled={item.quantity <= 1}
                   aria-label={`Restar uno de ${item.name}`}
                 >
                   −
                 </button>
-                <span className="w-5 text-center text-sm tabular-nums">{item.quantity}</span>
+                <span className="w-4 text-center text-sm tabular-nums">{item.quantity}</span>
                 <button
-                  className="px-3 py-1.5"
+                  className="h-11 w-10"
                   onClick={() => setQuantity(item.productId, item.quantity + 1)}
                   aria-label={`Sumar uno de ${item.name}`}
                 >
@@ -161,7 +161,7 @@ export function CartPage() {
         </ul>
 
         {/* Datos y envío */}
-        <form onSubmit={(e) => { e.preventDefault(); void send(new FormData(e.currentTarget)); }} className="grid h-fit gap-5 rounded-2xl bg-white p-5 ring-1 ring-black/5">
+        <form onSubmit={(e) => { e.preventDefault(); void send(new FormData(e.currentTarget)); }} className="grid h-fit min-w-0 gap-5 rounded-2xl bg-white p-4 sm:p-5 ring-1 ring-black/5">
           {/* Campo trampa anti-robots: invisible para las personas */}
           <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
 
@@ -197,7 +197,7 @@ export function CartPage() {
                   type="button"
                   key={m}
                   onClick={() => setPayment(m)}
-                  className={`rounded-full px-4 py-2 text-sm ring-1 ${payment === m ? "bg-yerba-700 text-white ring-yerba-700" : "ring-black/15"}`}
+                  className={`min-h-11 rounded-full px-4 py-2.5 text-sm ring-1 ${payment === m ? "bg-yerba-700 text-white ring-yerba-700" : "ring-black/15"}`}
                 >
                   {PAYMENT_LABEL[m]}
                 </button>
@@ -236,7 +236,7 @@ export function CartPage() {
           <button
             type="submit"
             disabled={sending || !settings.storeOpen}
-            className="rounded-full bg-green-600 px-6 py-3.5 font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+            className="min-h-12 rounded-full bg-green-600 px-6 py-3.5 font-semibold text-white hover:bg-green-700 disabled:opacity-50"
           >
             {!settings.storeOpen ? "La tienda está en pausa" : sending ? "Enviando…" : "Enviar pedido por WhatsApp"}
           </button>

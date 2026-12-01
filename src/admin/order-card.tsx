@@ -45,7 +45,7 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
   const setStatus = (status: "confirmado" | "entregado" | "cancelado") => run(() => repo.setOrderStatus(order.id, status));
 
   function discard() {
-    const stockNote = order.stockApplied ? " Como ya descontaste stock, se devuelve." : "";
+    const stockNote = order.stockApplied ? " El stock reservado vuelve al catálogo." : "";
     if (!confirm(`¿Descartar el pedido #${order.number} de ${order.customerName}? Se cancela.${stockNote}`)) return;
     void setStatus("cancelado");
   }
@@ -116,9 +116,9 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
           order={order}
           busy={busy}
           onCancel={() => setEditing(false)}
-          onSave={(prices, shipping) =>
+          onSave={(prices, shipping, quantities) =>
             run(async () => {
-              await repo.repriceOrder(order.id, prices, shipping);
+              await repo.repriceOrder(order.id, prices, shipping, quantities);
               setEditing(false);
             })
           }
@@ -226,44 +226,63 @@ function PriceEditor({
 }: {
   order: Order;
   busy: boolean;
-  onSave: (prices: (number | null)[], shipping: number) => void;
+  onSave: (prices: (number | null)[], shipping: number, quantities: number[]) => void;
   onCancel: () => void;
 }) {
   const [prices, setPrices] = useState(() => order.items.map((i) => (i.unitPrice === null ? "" : String(i.unitPrice))));
+  const [quantities, setQuantities] = useState(() => order.items.map((i) => String(i.quantity)));
   const [shipping, setShipping] = useState(String(order.deliveryCost));
 
   // Un precio vacío solo vale en los productos que ya estaban "a consultar"; en los demás es un error.
   const parsed = prices.map((p, n) => (p.trim() === "" ? (order.items[n].unitPrice === null ? null : NaN) : Number(p)));
-  const preview = repriceOrder(order, parsed, shipping.trim() === "" ? NaN : Number(shipping));
+  const parsedQty = quantities.map((q) => (q.trim() === "" ? NaN : Number(q)));
+  const preview = repriceOrder(order, parsed, shipping.trim() === "" ? NaN : Number(shipping), parsedQty);
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (!("error" in preview)) onSave(parsed, order.delivery === "envio" ? Number(shipping) : 0);
+        if (!("error" in preview)) onSave(parsed, order.delivery === "envio" ? Number(shipping) : 0, parsedQty);
       }}
       className="grid gap-3 border-t border-oro/20 pt-3"
     >
-      <p className="etiqueta text-oro">Editar precios</p>
+      <p className="etiqueta text-oro">Editar precios y cantidades</p>
       {order.items.map((item, n) => (
-        <label key={n} className="grid grid-cols-[1fr_8.5rem] items-center gap-3 text-sm">
-          <span>
-            <span className="font-semibold">{item.quantity} ×</span> {item.name}
-            <span className="block text-xs text-crema/70">
-              {item.unitPrice === null ? "a consultar: completá el precio por unidad" : "precio por unidad"}
-            </span>
-          </span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            value={prices[n]}
-            placeholder={item.unitPrice === null ? "consultar" : undefined}
-            onChange={(e) => setPrices((all) => all.map((p, i) => (i === n ? e.target.value : p)))}
-            className="campo text-right tabular-nums"
-          />
-        </label>
+        <div key={n} className="grid gap-1.5 border border-oro/20 p-2.5 text-sm">
+          <span className="font-semibold">{item.name}</span>
+          <div className="grid grid-cols-[5rem_1fr] gap-3">
+            <label className="grid gap-1">
+              <span className="text-xs text-crema/70">Cantidad</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={99}
+                step={1}
+                value={quantities[n]}
+                onChange={(e) => setQuantities((all) => all.map((q, i) => (i === n ? e.target.value : q)))}
+                aria-label={`Cantidad de ${item.name}`}
+                className="campo text-right tabular-nums"
+              />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-xs text-crema/70">
+                {item.unitPrice === null ? "Precio por unidad (a consultar)" : "Precio por unidad"}
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={prices[n]}
+                placeholder={item.unitPrice === null ? "consultar" : undefined}
+                onChange={(e) => setPrices((all) => all.map((p, i) => (i === n ? e.target.value : p)))}
+                aria-label={`Precio de ${item.name}`}
+                className="campo text-right tabular-nums"
+              />
+            </label>
+          </div>
+        </div>
       ))}
       {order.delivery === "envio" && (
         <label className="grid grid-cols-[1fr_8.5rem] items-center gap-3 text-sm">

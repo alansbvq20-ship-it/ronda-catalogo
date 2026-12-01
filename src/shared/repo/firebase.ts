@@ -24,7 +24,7 @@ import {
   writeBatch,
   type DocumentSnapshot,
 } from "firebase/firestore";
-import { repriceOrder, stockDirection } from "../order-logic";
+import { neededByProduct, repriceOrder, stockDeltas, stockDirection, stockShortage } from "../order-logic";
 import { seedCategories, seedProducts, seedSettings } from "../seed";
 import type { Category, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
@@ -151,6 +151,27 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
       return snap.docs.map(toProduct).sort((a, b) => a.name.localeCompare(b.name, "es"));
     },
 
+    watchSettings(callback, onError) {
+      return onSnapshot(settingsRef, (snap) => callback(settingsFromFirestore(snap.data())), (e) => onError?.(friendly(e)));
+    },
+
+    watchCategories(callback, onError) {
+      return onSnapshot(
+        query(collection(db, "categories"), orderBy("sort")),
+        (snap) => callback(snap.docs.map((d) => ({ slug: d.id, name: d.data().name, sort: d.data().sort ?? 0 }))),
+        (e) => onError?.(friendly(e)),
+      );
+    },
+
+    watchProducts(callback, onError) {
+      // Solo activos: así lo exigen las reglas (y un producto que ocultás desaparece al instante).
+      return onSnapshot(
+        query(productsCol, where("active", "==", true)),
+        (snap) => callback(snap.docs.map(toProduct).sort((a, b) => a.name.localeCompare(b.name, "es"))),
+        (e) => onError?.(friendly(e)),
+      );
+    },
+
     async getProductsByIds(ids) {
       const snaps = await Promise.all(
         ids.map((id) => getDoc(doc(productsCol, id)).catch(() => null)), // oculto = sin permiso
@@ -162,12 +183,35 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
 
     async insertOrder(draft) {
       try {
-        // Transacción: lee el contador, lo sube en 1 y crea el pedido con ese número.
-        // Si dos clientes piden al mismo tiempo, Firestore reintenta y no se repiten números.
+        // Transacción: lee el contador y el stock, sube el contador en 1, descuenta el stock y crea el pedido
+        // con ese número. Todo junto o nada: si no alcanza el stock, no se crea el pedido.
+        // Si dos clientes piden al mismo tiempo, Firestore reintenta y no se repiten números ni se vende de más.
+        const needs = draft.stockApplied ? neededByProduct(draft.items) : new Map<string, number>();
         const number = await runTransaction(db, async (tx) => {
           const counter = await tx.get(counterRef);
           if (!counter.exists()) throw new Error("La tienda todavía no está configurada.");
           const next = counter.data().next as number;
+
+          // Primero todas las lecturas…
+          const lines = await Promise.all(
+            [...needs].map(async ([productId, quantity]) => {
+              const name = draft.items.find((i) => i.productId === productId)?.name ?? "un producto";
+              const ref = doc(productsCol, productId);
+              const snap = await tx.get(ref).catch(() => null); // oculto = el visitante no tiene permiso para leerlo
+              if (!snap?.exists() || (draft.source === "catalogo" && snap.data().active !== true)) {
+                throw new Error(`"${name}" ya no está disponible. Sacalo del carrito para continuar.`);
+              }
+              const stock = typeof snap.data().stock === "number" ? (snap.data().stock as number) : null;
+              const shortage = stockShortage(name, stock, quantity);
+              if (shortage) throw new Error(shortage);
+              return { ref, stock, quantity };
+            }),
+          );
+
+          // …y después las escrituras. Del producto solo se toca "stock" (las reglas no permiten otra cosa).
+          for (const { ref, stock, quantity } of lines) {
+            if (stock !== null) tx.update(ref, { stock: stock - quantity });
+          }
           tx.update(counterRef, { next: next + 1 });
           tx.set(doc(ordersCol, String(next)), {
             ...draft,
@@ -181,7 +225,7 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
         return { ...draft, id: String(number), number, createdAt: created, updatedAt: created };
       } catch (error) {
         if ((error as { code?: string }).code === "permission-denied") {
-          throw new Error("No pudimos registrar el pedido. Puede que la tienda esté pausada: probá de nuevo en un rato.");
+          throw new Error("No pudimos registrar el pedido. Puede que la tienda esté pausada o que el stock haya cambiado: revisá el carrito y probá de nuevo.");
         }
         throw friendly(error);
       }
@@ -304,14 +348,29 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
       });
     },
 
-    async repriceOrder(id, unitPrices, shipping) {
+    async repriceOrder(id, unitPrices, shipping, quantities) {
       try {
         await runTransaction(db, async (tx) => {
           const orderRef = doc(ordersCol, id);
           const snap = await tx.get(orderRef);
           if (!snap.exists()) throw new Error("Pedido inexistente");
-          const result = repriceOrder(toOrder(snap), unitPrices, shipping);
+          const order = toOrder(snap);
+          const result = repriceOrder(order, unitPrices, shipping, quantities);
           if ("error" in result) throw new Error(result.error);
+
+          // Si cambian cantidades y el pedido retiene stock, se ajusta la diferencia (primero lecturas, después escrituras).
+          const deltas = quantities && order.stockApplied ? stockDeltas(order.items, quantities) : [];
+          const refs = deltas.map((d) => doc(productsCol, d.productId));
+          const products = await Promise.all(refs.map((r) => tx.get(r)));
+          const updates = deltas.flatMap((d, n) => {
+            const stock = products[n].exists() ? products[n].data()?.stock : null;
+            if (typeof stock !== "number") return [];
+            const name = order.items.find((i) => i.productId === d.productId)?.name ?? "un producto";
+            const shortage = d.delta > 0 ? stockShortage(name, stock, d.delta) : null;
+            if (shortage) throw new Error(shortage);
+            return [{ ref: refs[n], stock: stock - d.delta }];
+          });
+          for (const u of updates) tx.update(u.ref, { stock: u.stock, updatedAt: serverTimestamp() });
           tx.update(orderRef, { ...result, updatedAt: serverTimestamp() });
         });
       } catch (error) {

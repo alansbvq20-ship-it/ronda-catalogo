@@ -55,7 +55,7 @@ export function OrderPage() {
   }
 
   const setStatus = (status: OrderStatus) => {
-    if (status === "cancelado" && !confirm(`¿Cancelar el pedido #${order.number}? Si ya habías descontado stock, se devuelve.`)) return;
+    if (status === "cancelado" && !confirm(`¿Cancelar el pedido #${order.number}? Si tenía stock reservado, vuelve al catálogo.`)) return;
     void run(() => repo.setOrderStatus(order.id, status));
   };
 
@@ -113,7 +113,7 @@ export function OrderPage() {
               </option>
             ))}
           </select>
-          <span className="text-xs text-crema/60">El stock se descuenta al confirmar y vuelve si cancelás.</span>
+          <span className="text-xs text-crema/60">El stock se reserva cuando el cliente envía el pedido y vuelve si lo cancelás.</span>
         </div>
       </Card>
 

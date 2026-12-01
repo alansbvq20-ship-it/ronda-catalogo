@@ -4,7 +4,7 @@
 //   npm run test:rules
 //
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   assertFails,
   assertSucceeds,
@@ -246,5 +246,180 @@ describe("pausas de la tienda", () => {
       await assertFails(updateDoc(doc(visitor(), "settings/store"), { pauses: [] }));
       await assertFails(updateDoc(doc(stranger(), "settings/store"), { storeOpen: false, pausedUntil: ahead(1) }));
     });
+  });
+});
+
+describe("reserva de stock al enviar el pedido", () => {
+  type Line = { id: string; qty: number; take?: number; stock?: number };
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = fs(ctx);
+      await setDoc(doc(db, "products/a"), { name: "A", price: 1000, active: true, stock: 10 });
+      await setDoc(doc(db, "products/b"), { name: "B", price: 2000, active: true, stock: 5 });
+      await setDoc(doc(db, "products/sinControl"), { name: "Sin control", price: 500, active: true, stock: null });
+      await setDoc(doc(db, "products/oculto2"), { name: "Oculto", price: 500, active: false, stock: 4 });
+    });
+  });
+
+  const stockOf = async (id: string) => {
+    let stock: unknown;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      stock = (await getDoc(doc(fs(ctx), "products", id))).data()?.stock;
+    });
+    return stock;
+  };
+
+  /** Lo que hace la tienda: una transacción que crea el pedido, sube el contador y baja el stock. */
+  function reserve(db: Firestore, lines: Line[], extra: Record<string, unknown> = {}, productExtra: Record<string, unknown> = {}) {
+    return runTransaction(db, async (tx) => {
+      const counter = await tx.get(doc(db, "counters/orders"));
+      const next = counter.data()!.next as number;
+      const refs = lines.map((l) => doc(db, "products", l.id));
+      const snaps = await Promise.all(refs.map((r) => tx.get(r)));
+      lines.forEach((l, n) => {
+        const current = snaps[n].data()!.stock as number;
+        tx.update(refs[n], { stock: l.stock ?? current - (l.take ?? l.qty), ...productExtra });
+      });
+      tx.update(doc(db, "counters/orders"), { next: next + 1 });
+      tx.set(doc(db, "orders", String(next)), {
+        ...draft({
+          items: lines.map((l) => ({ productId: l.id, name: l.id, category: "mates", unitPrice: 1000, quantity: l.qty })),
+          subtotal: lines.reduce((n, l) => n + 1000 * l.qty, 0),
+          total: lines.reduce((n, l) => n + 1000 * l.qty, 0),
+          stockApplied: true,
+          ...extra,
+        }),
+        number: next,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+  }
+
+  it("un visitante crea el pedido y baja el stock justo en la cantidad pedida", async () => {
+    await assertSucceeds(reserve(visitor(), [{ id: "a", qty: 3 }]));
+    expect(await stockOf("a")).toBe(7);
+  });
+
+  it("también con varios productos a la vez, y con un logueado que no es admin", async () => {
+    await assertSucceeds(reserve(visitor(), [{ id: "a", qty: 2 }, { id: "b", qty: 5 }]));
+    expect(await stockOf("a")).toBe(8);
+    expect(await stockOf("b")).toBe(0);
+    await assertSucceeds(reserve(stranger(), [{ id: "a", qty: 1 }]));
+    expect(await stockOf("a")).toBe(7);
+  });
+
+  it("un pedido con productos sin control de stock entra, y el stock null no se toca", async () => {
+    const items = [{ productId: "sinControl", name: "Sin control", category: "mates", unitPrice: 500, quantity: 2 }];
+    await assertSucceeds(placeOrder(visitor(), { items, subtotal: 1000, total: 1000, stockApplied: true }));
+    expect(await stockOf("sinControl")).toBeNull();
+  });
+
+  it("una versión vieja de la tienda (stockApplied false, sin bajar stock) sigue pudiendo pedir", async () => {
+    await assertSucceeds(placeOrder(visitor(), { stockApplied: false }));
+  });
+
+  it("nadie baja stock sin crear un pedido", async () => {
+    await assertFails(updateDoc(doc(visitor(), "products/a"), { stock: 9 }));
+    await assertFails(updateDoc(doc(visitor(), "products/a"), { stock: 0 }));
+    await assertFails(updateDoc(doc(stranger(), "products/a"), { stock: 9 }));
+    expect(await stockOf("a")).toBe(10);
+  });
+
+  it("nadie sube stock, ni con un pedido de por medio", async () => {
+    await assertFails(updateDoc(doc(visitor(), "products/a"), { stock: 11 }));
+    await assertFails(reserve(visitor(), [{ id: "a", qty: 1, stock: 12 }]));
+    await assertFails(reserve(visitor(), [{ id: "a", qty: 1, stock: 10 }])); // igual: no baja
+    expect(await stockOf("a")).toBe(10);
+  });
+
+  it("no se puede restar más ni menos que la cantidad del pedido", async () => {
+    await assertFails(reserve(visitor(), [{ id: "a", qty: 2, take: 3 }]));
+    await assertFails(reserve(visitor(), [{ id: "a", qty: 2, take: 1 }]));
+    expect(await stockOf("a")).toBe(10);
+  });
+
+  it("no se puede bajar el stock de un producto que no está en el pedido", async () => {
+    // el pedido es de "a", pero además se intenta bajar "b"
+    const db1 = visitor();
+    await assertFails(
+      runTransaction(db1, async (tx) => {
+        const db = db1;
+        const counter = await tx.get(doc(db, "counters/orders"));
+        const next = counter.data()!.next as number;
+        tx.update(doc(db, "products/a"), { stock: 9 });
+        tx.update(doc(db, "products/b"), { stock: 4 });
+        tx.update(doc(db, "counters/orders"), { next: next + 1 });
+        tx.set(doc(db, "orders", String(next)), {
+          ...draft({ stockApplied: true }),
+          number: next,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          items: [{ productId: "a", name: "A", category: "mates", unitPrice: 1000, quantity: 1 }],
+        });
+      }),
+    );
+    expect(await stockOf("b")).toBe(5);
+  });
+
+  it("no se pueden cambiar otros campos del producto, aunque se baje el stock bien", async () => {
+    await assertFails(reserve(visitor(), [{ id: "a", qty: 1 }], {}, { price: 1 }));
+    await assertFails(reserve(visitor(), [{ id: "a", qty: 1 }], {}, { active: false }));
+    await assertFails(reserve(visitor(), [{ id: "a", qty: 1 }], {}, { name: "Hackeado" }));
+    await assertFails(reserve(visitor(), [{ id: "a", qty: 1 }], {}, { hacker: true }));
+    await assertFails(updateDoc(doc(visitor(), "products/a"), { price: 1 }));
+    expect(await stockOf("a")).toBe(10);
+  });
+
+  it("no baja de 0, ni toca productos ocultos o sin control de stock", async () => {
+    await assertFails(reserve(visitor(), [{ id: "b", qty: 6, stock: -1 }]));
+    await assertFails(updateDoc(doc(visitor(), "products/oculto2"), { stock: 3 }));
+    await assertFails(updateDoc(doc(visitor(), "products/sinControl"), { stock: 3 }));
+    expect(await stockOf("b")).toBe(5);
+  });
+
+  it("no sirve un pedido que no es el que sigue en el contador", async () => {
+    const db2 = visitor();
+    await assertFails(
+      runTransaction(db2, async (tx) => {
+        const db = db2;
+        tx.update(doc(db, "products/a"), { stock: 9 });
+        // se "pega" a un pedido que ya existe (el 999) en lugar de crear uno nuevo
+        tx.set(doc(db, "orders/999"), { ...draft({ stockApplied: true }), number: 999 });
+      }),
+    );
+    expect(await stockOf("a")).toBe(10);
+  });
+
+  it("pedidos de catálogo: hasta 20 productos distintos", async () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ productId: `p${i}`, name: `P${i}`, category: "mates", unitPrice: 100, quantity: 1 }));
+    await assertSucceeds(placeOrder(visitor(), { items: many(20), subtotal: 2000, total: 2000 }));
+    await assertFails(placeOrder(visitor(), { items: many(21), subtotal: 2100, total: 2100 }));
+  });
+
+  it("la cantidad reservada por producto es entera y de 1 a 20", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(fs(ctx), "products/mucho"), { name: "Mucho", price: 100, active: true, stock: 100 });
+    });
+    await assertFails(reserve(visitor(), [{ id: "mucho", qty: 21 }]));
+    await assertFails(reserve(visitor(), [{ id: "mucho", qty: 0, stock: 100 }]));
+    await assertFails(reserve(visitor(), [{ id: "mucho", qty: -2, stock: 102 }]));
+    await assertFails(reserve(visitor(), [{ id: "mucho", qty: 1.5, stock: 98.5 }]));
+    await assertSucceeds(reserve(visitor(), [{ id: "mucho", qty: 20 }]));
+    expect(await stockOf("mucho")).toBe(80);
+  });
+
+  it("un pedido de 20 productos con stock baja los 20 stocks sin pasar el tope de lecturas de las reglas", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (let i = 0; i < 20; i++) await setDoc(doc(fs(ctx), "products", `m${i}`), { name: `M${i}`, price: 100, active: true, stock: 5 });
+    });
+    await assertSucceeds(reserve(visitor(), Array.from({ length: 20 }, (_, i) => ({ id: `m${i}`, qty: 2 }))));
+    expect(await stockOf("m19")).toBe(3);
+  });
+
+  it("el admin sí puede ajustar el stock a mano (cancelar un pedido lo devuelve)", async () => {
+    await assertSucceeds(updateDoc(doc(admin(), "products/a"), { stock: 25 }));
+    await assertSucceeds(updateDoc(doc(admin(), "products/a"), { stock: 3, updatedAt: serverTimestamp() }));
   });
 });

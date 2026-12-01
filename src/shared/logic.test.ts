@@ -4,13 +4,17 @@ import {
   hasPriceToConfirm,
   mapsUrl,
   matchesOrderSearch,
+  neededByProduct,
   needsWhatsappNudge,
   normalizeArPhone,
   ORDER_FILTERS,
   prepareOrder,
   prepareParticularOrder,
   repriceOrder,
+  stockDeltas,
   stockDirection,
+  stockShortage,
+  takesStock,
   whatsappOrderText,
   whatsappToCustomer,
   whatsappUrl,
@@ -75,7 +79,48 @@ describe("stock", () => {
     expect(stockDirection(true, "preparado")).toBe(0);
     expect(stockDirection(true, "cancelado")).toBe(1);
     expect(stockDirection(false, "cancelado")).toBe(0);
-    expect(stockDirection(true, "nuevo")).toBe(1);
+    expect(stockDirection(true, "nuevo")).toBe(0); // "por confirmar" ya retiene el stock
+  });
+
+  it("todo pedido no cancelado retiene stock; los viejos sin descontar se descuentan al confirmar", () => {
+    expect(takesStock("nuevo")).toBe(true);
+    expect(takesStock("entregado")).toBe(true);
+    expect(takesStock("cancelado")).toBe(false);
+    expect(stockDirection(false, "nuevo")).toBe(-1); // pedido anterior a la reserva, reabierto
+    expect(stockDirection(false, "confirmado")).toBe(-1);
+    expect(stockDirection(true, "confirmado")).toBe(0);
+  });
+
+  it("los pedidos nuevos (catálogo y particular) salen marcados como con stock reservado", () => {
+    const a = prepareOrder({ ...base, cart: [{ productId: yerba.id, quantity: 1 }] }, seedProducts, settings);
+    const b = prepareParticularOrder({ ...base, cart: [{ productId: yerba.id, quantity: 1 }] }, seedProducts, settings);
+    if ("error" in a || "error" in b) throw new Error("no debería fallar");
+    expect(a.draft.stockApplied).toBe(true);
+    expect(b.draft.stockApplied).toBe(true);
+  });
+
+  it("neededByProduct suma líneas repetidas y stockShortage da mensajes claros", () => {
+    expect(neededByProduct([{ productId: "a", quantity: 2 }, { productId: "b", quantity: 1 }, { productId: "a", quantity: 3 }]).get("a")).toBe(5);
+    expect(stockShortage("Mate", null, 99)).toBeNull(); // no se controla stock
+    expect(stockShortage("Mate", 5, 5)).toBeNull();
+    expect(stockShortage("Mate", 2, 3)).toMatch(/Solo quedan 2 de "Mate"/);
+    expect(stockShortage("Mate", 0, 1)).toMatch(/sin stock/);
+  });
+
+  it("al editar cantidades se ajusta solo la diferencia", () => {
+    const items = [{ productId: "a", quantity: 2 }, { productId: "b", quantity: 1 }, { productId: "c", quantity: 4 }];
+    expect(stockDeltas(items, [5, 1, 3])).toEqual([{ productId: "a", delta: 3 }, { productId: "c", delta: -1 }]);
+    expect(stockDeltas(items, [2, 1, 4])).toEqual([]);
+  });
+
+  it("repriceOrder cambia cantidades y recalcula el total; rechaza cantidades inválidas", () => {
+    const r = repriceOrder(aOrder(), [15800, 3250], 6500, [2, 4]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.items.map((i) => i.quantity)).toEqual([2, 4]);
+    expect(r.subtotal).toBe(15800 * 2 + 3250 * 4);
+    expect(repriceOrder(aOrder(), [1, 1], 0, [0, 1])).toHaveProperty("error");
+    expect(repriceOrder(aOrder(), [1, 1], 0, [1.5, 1])).toHaveProperty("error");
+    expect(repriceOrder(aOrder(), [1, 1], 0, [1])).toHaveProperty("error");
   });
 });
 

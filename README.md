@@ -111,7 +111,15 @@ Panel (app en tu celular) ◄── escucha Firestore en vivo
    └─ Ajustes: tienda abierta/pausada, WhatsApp, envío, categorías
 ```
 
-- **Stock:** se descuenta cuando **confirmás** el pedido y se devuelve si lo **cancelás**.
+- **Catálogo en vivo:** la tienda escucha Firestore en tiempo real (`onSnapshot`). Si un producto se agota, cambia de precio, lo ocultás o pausás la tienda, el cliente lo ve **al instante, sin recargar**. Si un producto agotado estaba en su carrito, el carrito lo marca ("Este producto se agotó") y no deja enviar el pedido.
+- **Stock (se reserva al enviar el pedido):**
+  - Cuando el cliente **envía** el pedido, el stock se descuenta en **la misma transacción** que crea el pedido y sube el contador (`insertOrder`). Si no alcanza, no se crea nada y el cliente ve un mensaje claro ("Solo quedan 2 de …"). Así no se vende de más aunque dos personas pidan a la vez.
+  - Si **cancelás o descartás** el pedido, el stock vuelve. Confirmar, preparar o entregar no tocan el stock.
+  - Si **editás las cantidades** de un pedido (Editar precios y cantidades), se ajusta solo la diferencia, y avisa si no alcanza el stock.
+  - Los pedidos **particulares** también reservan stock al guardarse.
+  - Los pedidos anteriores a este cambio, que no habían descontado stock, lo descuentan al confirmarse (como antes).
+- **Seguridad de la reserva:** un visitante puede bajar el `stock` de un producto **solo** dentro de la transacción que crea un pedido válido y **solo** en la cantidad de ese pedido (de 1 a 20 unidades por producto, hasta 20 productos distintos por pedido). No puede subir stock, ni bajarlo sin pedido, ni tocar otros campos. Está en `firestore.rules` (`isStockReservation`) y probado en `tests/firestore.rules.test.ts`.
+  - **Limitaciones conocidas** (el plan gratis no tiene límites de frecuencia ni Cloud Functions): alguien con un script podría crear pedidos falsos y reservar todo el stock; se arregla cancelando esos pedidos, que devuelve el stock (por eso conviene mirar los "Por confirmar" viejos). Y alguien podría falsificar un pedido marcado como "con stock reservado" sin haberlo bajado: si después lo cancelás, el stock sube de más; es un error de conteo que se corrige a mano en Productos.
 - **Ventas:** se cuentan los pedidos marcados como **cobrados** y no cancelados.
 - **Tienda pausada:** el catálogo se ve, pero no se pueden enviar pedidos. Las reglas de Firestore también lo bloquean.
 - **Fotos:** el panel las recorta en cuadrado, las comprime (unos 50 a 250 KB) y las guarda dentro del producto en Firestore.

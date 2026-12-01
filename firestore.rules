@@ -11,6 +11,8 @@ rules_version = '2';
 //   - Cualquiera puede CREAR un pedido de catálogo, con validaciones (no puede leer ni tocar otros).
 //     Los productos pueden tener precio null ("a consultar"): el pedido igual vale, con total parcial.
 //   - Los pedidos "particular" (cargados a mano) solo los crea el admin.
+//   - El stock se RESERVA al enviar el pedido: un visitante puede bajar el "stock" de un producto, y nada más,
+//     solo en la misma transacción que crea un pedido válido y solo en la cantidad de ese pedido (ver isStockReservation).
 //   - Solo los administradores (colección "admins") pueden ver pedidos y modificar todo.
 // =====================================================================
 
@@ -70,7 +72,54 @@ service cloud.firestore {
       // El público solo ve productos activos. Ojo: por eso el catálogo consulta
       // con where("active", "==", true); si no, Firestore rechaza la consulta.
       allow read: if resource.data.active == true || isAdmin();
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      // Un visitante solo puede actualizar un producto para reservar stock (ver isStockReservation).
+      allow update: if isAdmin() || isStockReservation(id, resource.data, request.resource.data);
+    }
+
+    // ---------- Reserva de stock ----------
+    // Cuando el cliente envía el pedido, la transacción hace tres cosas juntas: sube el contador, crea
+    // orders/{número} y baja el stock de cada producto del pedido. Para que un visitante pueda tocar el
+    // stock SIN abrir la puerta a nada más, el cambio en el producto solo vale si:
+    //   1. cambia únicamente el campo "stock" (ni precio, ni nombre, ni "active"…);
+    //   2. el producto está activo y su stock es un número entero (null = no se controla: no se toca);
+    //   3. el stock BAJA, sin pasar de 0 (nadie puede subirlo);
+    //   4. en esa misma transacción se crea el pedido que sigue en el contador (orders/{counter.next}),
+    //      y estaba libre antes;
+    //   5. la baja es EXACTAMENTE la cantidad de ese producto en ese pedido, de 1 a 20 unidades.
+    // Las reglas no tienen bucles: para buscar el producto en la lista de líneas se revisan las primeras 20
+    // (un pedido de catálogo puede tener como máximo 20 líneas, ver isValidNewOrder). Las reglas tienen un tope de
+    // expresiones por pedido: por eso no se valida cada línea una por una (un pedido de 20 líneas ya no entraría);
+    // la cantidad de cada línea queda validada por la propia cuenta de arriba (entera, de 1 a 20, igual a la baja).
+    // Límite conocido: no se puede comprobar que el pedido que dice "stockApplied: true" haya bajado el stock de
+    // TODAS sus líneas (pasaría el tope de lecturas de una transacción). Si alguien falsifica eso y después cancelás
+    // el pedido, el stock sube de más: es un error de conteo que se corrige a mano en Productos.
+    function lineQty(items, i, id) {
+      return items.size() > i && items[i].productId == id ? items[i].quantity : 0;
+    }
+
+    function reservedQty(items, id) {
+      return lineQty(items, 0, id) + lineQty(items, 1, id) + lineQty(items, 2, id) + lineQty(items, 3, id)
+        + lineQty(items, 4, id) + lineQty(items, 5, id) + lineQty(items, 6, id) + lineQty(items, 7, id)
+        + lineQty(items, 8, id) + lineQty(items, 9, id) + lineQty(items, 10, id) + lineQty(items, 11, id)
+        + lineQty(items, 12, id) + lineQty(items, 13, id) + lineQty(items, 14, id) + lineQty(items, 15, id)
+        + lineQty(items, 16, id) + lineQty(items, 17, id) + lineQty(items, 18, id) + lineQty(items, 19, id);
+    }
+
+    function isStockReservation(id, before, after) {
+      let counter = get(/databases/$(database)/documents/counters/orders).data;
+      let orderPath = /databases/$(database)/documents/orders/$(string(counter.next));
+      return after.diff(before).affectedKeys().hasOnly(['stock'])
+        && before.active == true
+        && before.stock is int && after.stock is int
+        && after.stock >= 0
+        && after.stock < before.stock
+        && !exists(orderPath)
+        && existsAfter(orderPath)
+        && getAfter(orderPath).data.stockApplied == true
+        && before.stock - after.stock >= 1
+        && before.stock - after.stock <= 20
+        && before.stock - after.stock == reservedQty(getAfter(orderPath).data.items, id);
     }
 
     // ---------- Administradores ----------
@@ -140,10 +189,12 @@ service cloud.firestore {
         && o.status == 'nuevo'
         && o.paid == false
         && o.paidAt == null
-        && o.stockApplied == false
+        // El stock se descuenta en esta misma transacción (stockApplied: true; ver isStockReservation).
+        // Una versión vieja de la tienda manda false: el pedido entra y el stock se descuenta al confirmar.
+        && o.stockApplied is bool
         // Productos e importes. Una línea puede tener unitPrice null (producto "a consultar"): no suma al
         // subtotal, así que el total del pedido es parcial hasta que el admin completa el precio.
-        && o.items is list && o.items.size() >= 1 && o.items.size() <= 50
+        && o.items is list && o.items.size() >= 1 && o.items.size() <= 20
         && isMoney(o.subtotal) && isMoney(o.deliveryCost) && isMoney(o.total)
         && o.total == o.subtotal + o.deliveryCost;
     }

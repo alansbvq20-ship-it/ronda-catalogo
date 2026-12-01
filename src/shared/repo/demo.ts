@@ -4,7 +4,7 @@
 // tienda aparece en el panel (abrilos en dos pestañas).
 
 import { seedCategories, seedProducts, seedSettings } from "../seed";
-import { repriceOrder, stockDirection } from "../order-logic";
+import { neededByProduct, repriceOrder, stockDeltas, stockDirection, stockShortage } from "../order-logic";
 import { storeStatus } from "../store-hours";
 import type { Category, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
@@ -88,6 +88,21 @@ export function createDemoRepo(): Repo {
       const products = load().products.filter((p) => options?.all || p.active);
       return products.sort((a, b) => a.name.localeCompare(b.name, "es"));
     },
+    watchSettings(callback) {
+      const emit = () => callback(load().settings);
+      emit();
+      return subscribe(emit);
+    },
+    watchCategories(callback) {
+      const emit = () => callback([...load().categories].sort((a, b) => a.sort - b.sort));
+      emit();
+      return subscribe(emit);
+    },
+    watchProducts(callback) {
+      const emit = () => callback(load().products.filter((p) => p.active).sort((a, b) => a.name.localeCompare(b.name, "es")));
+      emit();
+      return subscribe(emit);
+    },
     async getProductsByIds(ids) {
       return load().products.filter((p) => ids.includes(p.id));
     },
@@ -97,6 +112,23 @@ export function createDemoRepo(): Repo {
       const db = load();
       // Los pedidos de catálogo respetan las pausas; los particulares los carga el admin y no.
       if (draft.source !== "particular" && !storeStatus(db.settings).open) throw new Error("La tienda no está tomando pedidos.");
+      // Reserva de stock: se verifica todo antes de descontar, así que si falla no se toca nada.
+      if (draft.stockApplied) {
+        const needs = neededByProduct(draft.items);
+        for (const [productId, quantity] of needs) {
+          const product = db.products.find((p) => p.id === productId);
+          const name = draft.items.find((i) => i.productId === productId)?.name ?? "un producto";
+          if (!product || (draft.source !== "particular" && !product.active)) {
+            throw new Error(`"${name}" ya no está disponible. Sacalo del carrito para continuar.`);
+          }
+          const shortage = stockShortage(name, product.stock, quantity);
+          if (shortage) throw new Error(shortage);
+        }
+        for (const [productId, quantity] of needs) {
+          const product = db.products.find((p) => p.id === productId)!;
+          if (product.stock !== null) product.stock -= quantity;
+        }
+      }
       const order: Order = {
         ...draft,
         id: String(db.nextNumber),
@@ -165,12 +197,25 @@ export function createDemoRepo(): Repo {
       order.updatedAt = now();
       save(db);
     },
-    async repriceOrder(id, unitPrices, shipping) {
+    async repriceOrder(id, unitPrices, shipping, quantities) {
       const db = load();
       const order = db.orders.find((o) => o.id === id);
       if (!order) throw new Error("Pedido inexistente");
-      const result = repriceOrder(order, unitPrices, shipping);
+      const result = repriceOrder(order, unitPrices, shipping, quantities);
       if ("error" in result) throw new Error(result.error);
+      if (quantities && order.stockApplied) {
+        const deltas = stockDeltas(order.items, quantities);
+        for (const { productId, delta } of deltas) {
+          const product = db.products.find((p) => p.id === productId);
+          const name = order.items.find((i) => i.productId === productId)?.name ?? "un producto";
+          const shortage = delta > 0 && product ? stockShortage(name, product.stock, delta) : null;
+          if (shortage) throw new Error(shortage);
+        }
+        for (const { productId, delta } of deltas) {
+          const product = db.products.find((p) => p.id === productId);
+          if (product && product.stock !== null) product.stock -= delta;
+        }
+      }
       Object.assign(order, result, { updatedAt: now() });
       save(db);
     },

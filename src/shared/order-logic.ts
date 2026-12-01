@@ -21,6 +21,8 @@ export function deliveryCost(settings: Settings, delivery: Delivery, subtotal: n
 }
 
 export const MAX_QTY = 20;
+/** Máximo de productos distintos en un pedido de catálogo (lo exigen las reglas de Firestore: no tienen bucles). */
+export const MAX_LINES = 20;
 
 /** Lo que se escribe en el pedido y en WhatsApp cuando un producto no tiene precio todavía. */
 export const PRICE_ON_REQUEST = "a consultar";
@@ -43,7 +45,7 @@ export function buildOrderItems(
   products: Product[],
 ): { items: OrderItem[] } | { error: string } {
   if (cart.length === 0) return { error: "Tu carrito está vacío." };
-  if (cart.length > 50) return { error: "El pedido tiene demasiados productos." };
+  if (cart.length > MAX_LINES) return { error: `El pedido puede tener hasta ${MAX_LINES} productos distintos.` };
 
   const items: OrderItem[] = [];
   for (const line of cart) {
@@ -53,11 +55,8 @@ export function buildOrderItems(
       return { error: "Un producto del carrito ya no está disponible. Revisá el carrito." };
     }
     if (!(quantity > 0) || quantity > MAX_QTY) return { error: "Hay una cantidad inválida en el carrito." };
-    if (product.stock !== null && quantity > product.stock) {
-      return product.stock === 0
-        ? { error: `"${product.name}" se quedó sin stock. Sacalo del carrito para continuar.` }
-        : { error: `Solo quedan ${product.stock} de "${product.name}". Ajustá la cantidad.` };
-    }
+    const shortage = stockShortage(product.name, product.stock, quantity);
+    if (shortage) return { error: shortage };
     items.push({
       productId: product.id,
       name: product.name,
@@ -110,9 +109,42 @@ export function normalizeArPhone(phone: string) {
   return `549${digits}`;
 }
 
-/** Estados en los que el pedido "se lleva" el stock. */
+/**
+ * Estados en los que el pedido "retiene" el stock. El stock se reserva cuando el cliente ENVÍA el pedido
+ * (no cuando lo confirmás): todo pedido retiene stock salvo el cancelado, que lo devuelve.
+ */
 export function takesStock(status: OrderStatus) {
-  return status === "confirmado" || status === "preparado" || status === "entregado";
+  return status !== "cancelado";
+}
+
+/** Cantidad total pedida de cada producto (si un producto aparece en dos líneas, se suman). */
+export function neededByProduct(items: Pick<OrderItem, "productId" | "quantity">[]) {
+  const needs = new Map<string, number>();
+  for (const i of items) needs.set(i.productId, (needs.get(i.productId) ?? 0) + i.quantity);
+  return needs;
+}
+
+/** Mensaje claro si no alcanza el stock para reservar `quantity` unidades; null si alcanza (o no se controla stock). */
+export function stockShortage(name: string, stock: number | null, quantity: number): string | null {
+  if (stock === null || quantity <= stock) return null;
+  return stock === 0
+    ? `"${name}" se quedó sin stock. Sacalo del carrito para continuar.`
+    : `Solo quedan ${stock} de "${name}". Ajustá la cantidad.`;
+}
+
+/**
+ * Qué cambia en el stock al editar las cantidades de un pedido que ya retiene stock:
+ * delta positivo = hay que descontar más; negativo = se devuelve. Solo devuelve los productos que cambian.
+ */
+export function stockDeltas(items: Pick<OrderItem, "productId" | "quantity">[], newQuantities: number[]) {
+  const before = neededByProduct(items);
+  const after = neededByProduct(items.map((i, n) => ({ productId: i.productId, quantity: newQuantities[n] })));
+  const deltas: { productId: string; delta: number }[] = [];
+  for (const [productId, qty] of after) {
+    const delta = qty - (before.get(productId) ?? 0);
+    if (delta !== 0) deltas.push({ productId, delta });
+  }
+  return deltas;
 }
 
 /**
@@ -165,7 +197,7 @@ export function prepareOrder(
       subtotal,
       deliveryCost: shipping,
       total: subtotal + shipping,
-      stockApplied: false,
+      stockApplied: true, // el repo descuenta el stock en la misma transacción que crea el pedido
       items: result.items,
     },
   };
@@ -237,26 +269,32 @@ export function prepareParticularOrder(
       subtotal,
       deliveryCost: shipping,
       total: subtotal + shipping,
-      stockApplied: false,
+      stockApplied: true, // también reserva stock al crearse
       items,
     },
   };
 }
 
 /**
- * Corrige el precio de cada línea y el envío, y recalcula subtotal y total. El stock no cambia.
+ * Corrige el precio de cada línea (y, si se pasan, las cantidades) y el envío, y recalcula subtotal y total.
  * Un precio null deja la línea "a consultar" (el total queda parcial).
+ * El ajuste del stock por cambio de cantidades lo hace el repo con stockDeltas().
  */
 export function repriceOrder(
   order: Pick<Order, "items" | "delivery">,
   unitPrices: (number | null)[],
   shipping: number,
+  quantities?: number[],
 ): { items: OrderItem[]; subtotal: number; deliveryCost: number; total: number } | { error: string } {
   if (unitPrices.length !== order.items.length) return { error: "Falta el precio de algún producto." };
   if (!unitPrices.every((p) => p === null || isPrice(p))) return { error: "Los precios tienen que ser montos en pesos, sin centavos." };
   const shippingFinal = order.delivery === "envio" ? shipping : 0;
   if (!isPrice(shippingFinal)) return { error: "El envío tiene que ser un monto en pesos, sin centavos." };
-  const items = order.items.map((item, n) => ({ ...item, unitPrice: unitPrices[n] }));
+  if (quantities) {
+    if (quantities.length !== order.items.length) return { error: "Falta la cantidad de algún producto." };
+    if (!quantities.every((q) => Number.isInteger(q) && q >= 1 && q <= 99)) return { error: "Las cantidades tienen que ser números enteros entre 1 y 99." };
+  }
+  const items = order.items.map((item, n) => ({ ...item, unitPrice: unitPrices[n], quantity: quantities ? quantities[n] : item.quantity }));
   const subtotal = sumLines(items);
   if (!isPrice(subtotal + shippingFinal)) return { error: "El total es demasiado alto." };
   return { items, subtotal, deliveryCost: shippingFinal, total: subtotal + shippingFinal };

@@ -291,7 +291,7 @@ export function NewOrderPage() {
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="h-5 w-5 accent-oro" />
             <span>
               Ya está confirmado
-              <span className="block text-xs text-crema/70">Descuenta el stock ahora. Si lo destildás, queda "Por confirmar".</span>
+              <span className="block text-xs text-crema/70">Si lo destildás, queda "Por confirmar". El stock se reserva igual al guardar.</span>
             </span>
           </label>
           <label className="flex min-h-11 items-center gap-2.5 text-sm">

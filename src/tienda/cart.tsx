@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import type { CartItem } from "../shared/types";
+import { useCatalog } from "./catalog";
 
 // El carrito vive en el navegador (localStorage). No necesita base de datos
 // hasta que el cliente envía el pedido.
@@ -54,7 +55,9 @@ const noop = () => () => {};
 
 // ---------- Contexto de React ----------
 type CartContextValue = {
-  items: CartItem[];
+  items: CartItem[]; // con precio y nombre al día (los del catálogo en vivo)
+  /** Problemas de cada producto del carrito (clave = productId): "Este producto se agotó", etc. Vacío = todo bien. */
+  issues: Record<string, string>;
   ready: boolean; // false durante el render del servidor (ahí no hay localStorage)
   count: number;
   subtotal: number; // suma de los productos con precio
@@ -68,13 +71,29 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const items = useSyncExternalStore(subscribe, read, () => EMPTY);
+  const stored = useSyncExternalStore(subscribe, read, () => EMPTY);
+  const { products } = useCatalog(); // catálogo en vivo
   const ready = useSyncExternalStore(noop, () => true, () => false);
+
+  // El carrito guarda lo que había al agregar; lo que se muestra y se cobra es lo de ahora (precio, nombre) y se
+  // avisa si el producto se agotó, se ocultó o ya no alcanza el stock para la cantidad pedida.
+  const { items, issues } = useMemo(() => {
+    const issues: Record<string, string> = {};
+    const items = stored.map((i) => {
+      const p = products.find((x) => x.id === i.productId);
+      if (!p) issues[i.productId] = "Este producto ya no está disponible.";
+      else if (p.stock === 0) issues[i.productId] = "Este producto se agotó.";
+      else if (p.stock !== null && i.quantity > p.stock) issues[i.productId] = `Solo quedan ${p.stock}. Bajá la cantidad.`;
+      return p ? { ...i, price: p.price, name: p.name, slug: p.slug } : i;
+    });
+    return { items, issues };
+  }, [stored, products]);
 
   const value = useMemo<CartContextValue>(() => {
     const clamp = (n: number) => Math.max(1, Math.min(MAX_QTY, Math.floor(n)));
     return {
       items,
+      issues,
       ready,
       count: items.reduce((n, i) => n + i.quantity, 0),
       subtotal: items.reduce((n, i) => n + (i.price ?? 0) * i.quantity, 0),
@@ -95,7 +114,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       remove: (productId) => write(read().filter((i) => i.productId !== productId)),
       clear: () => write([]),
     };
-  }, [items, ready]);
+  }, [items, issues, ready]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

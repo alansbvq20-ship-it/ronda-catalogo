@@ -32,9 +32,20 @@ export interface Repo {
   /** Productos activos. Con all: true, también los ocultos (solo admin). */
   listProducts(options?: { all?: boolean }): Promise<Product[]>;
   getProductsByIds(ids: string[]): Promise<Product[]>;
+  /**
+   * Lo mismo, pero EN VIVO: avisa cada vez que algo cambia (stock, precios, productos ocultos, tienda pausada…).
+   * Devuelven la función para dejar de escuchar. `watchProducts` trae solo los productos activos.
+   */
+  watchSettings(callback: (settings: Settings) => void, onError?: (error: Error) => void): () => void;
+  watchCategories(callback: (categories: Category[]) => void, onError?: (error: Error) => void): () => void;
+  watchProducts(callback: (products: Product[]) => void, onError?: (error: Error) => void): () => void;
 
   // ---------- Pedido (público) ----------
-  /** Guarda el pedido y le asigna el próximo número (#1001, #1002...). */
+  /**
+   * Guarda el pedido y le asigna el próximo número (#1001, #1002...).
+   * Si el pedido trae `stockApplied: true`, en la MISMA transacción descuenta el stock de cada producto:
+   * si no alcanza, falla (con un mensaje claro) y no se crea nada.
+   */
   insertOrder(draft: OrderDraft): Promise<Order>;
 
   // ---------- Sesión del panel ----------
@@ -57,8 +68,11 @@ export interface Repo {
   /** Cambia el estado y ajusta el stock (descuenta al confirmar, devuelve al cancelar). */
   setOrderStatus(id: string, status: OrderStatus): Promise<void>;
   updateOrder(id: string, changes: { paid?: boolean; paymentMethod?: PaymentMethod }): Promise<void>;
-  /** Corrige el precio de cada línea (en el mismo orden que los productos del pedido) y el envío; recalcula el total. */
-  repriceOrder(id: string, unitPrices: (number | null)[], deliveryCost: number): Promise<void>;
+  /**
+   * Corrige el precio de cada línea (en el mismo orden que los productos del pedido) y el envío; recalcula el total.
+   * Con `quantities` también cambia las cantidades y ajusta el stock por la diferencia (si el pedido lo retiene).
+   */
+  repriceOrder(id: string, unitPrices: (number | null)[], deliveryCost: number, quantities?: number[]): Promise<void>;
 
   // ---------- Panel: productos, categorías y ajustes ----------
   saveProduct(input: ProductInput, id?: string): Promise<string>;

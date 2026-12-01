@@ -23,9 +23,10 @@ function savedCustomer(): { name: string; phone: string; address: string } {
 }
 
 export function CartPage() {
-  const { settings } = useCatalog();
+  const { settings, products } = useCatalog();
   const status = useStoreStatus(settings);
-  const { items, ready, subtotal, hasPriceToConfirm, setQuantity, remove, clear } = useCart();
+  const { items, issues, ready, subtotal, hasPriceToConfirm, setQuantity, remove, clear } = useCart();
+  const hasIssues = Object.keys(issues).length > 0;
   const [delivery, setDelivery] = useState<Delivery>("envio");
   const [payment, setPayment] = useState<PaymentMethod>("transferencia");
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +80,10 @@ export function CartPage() {
       const text = (key: string) => String(form.get(key) ?? "");
       if (text("website")) return; // campo trampa: solo lo completan los robots
 
-      // Leemos precios, stock y estado de la tienda ACTUALES (no los de cuando cargó la página)
-      const [fresh, products] = await Promise.all([
-        repo.getSettings(),
-        repo.getProductsByIds(items.map((i) => i.productId)),
-      ]);
+      // El catálogo llega en vivo, así que `products` y `settings` ya son los de ahora. Igual, el stock se
+      // vuelve a comprobar de verdad dentro de la transacción que crea el pedido (si falla, el mensaje sale acá).
+      const fresh = settings;
+      if (hasIssues) throw new Error("Revisá los productos marcados en tu pedido antes de enviarlo.");
       if (!fresh.whatsappNumber) throw new Error("La tienda todavía no configuró su número de WhatsApp.");
 
       const result = prepareOrder(
@@ -134,6 +134,11 @@ export function CartPage() {
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 break-words font-display text-lg font-semibold leading-tight">{item.name}</p>
                 <p className="text-sm text-crema/75">{formatPrice(item.price)}</p>
+                {issues[item.productId] && (
+                  <p role="alert" className="mt-0.5 text-sm font-semibold text-calabaza-400">
+                    {issues[item.productId]}
+                  </p>
+                )}
                 <button onClick={() => remove(item.productId)} className="-ml-1 py-2.5 pl-1 pr-3 text-xs uppercase tracking-[0.15em] text-crema/70 underline-offset-4 hover:text-oro hover:underline">
                   Quitar
                 </button>
@@ -227,10 +232,10 @@ export function CartPage() {
 
           <button
             type="submit"
-            disabled={sending || !status.open}
+            disabled={sending || !status.open || hasIssues}
             className="btn-oro min-h-12 w-full"
           >
-            {!status.open ? "La tienda está en pausa" : sending ? "Enviando…" : "Enviar pedido por WhatsApp"}
+            {!status.open ? "La tienda está en pausa" : hasIssues ? "Revisá tu pedido" : sending ? "Enviando…" : "Enviar pedido por WhatsApp"}
           </button>
           <p className="-mt-2 text-center text-xs text-crema/70">Te confirmamos disponibilidad y pago por WhatsApp.</p>
         </form>

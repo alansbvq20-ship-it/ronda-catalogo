@@ -207,4 +207,9 @@ export const seedSettings: Settings = {
   heroImage: null,
   logo: null,
   instagram: "",
+  howToBuy: ["Elegí tus productos y sumalos a tu pedido.", "Completá tus datos y elegí cómo recibirlo.", "Enviá el pedido por WhatsApp y lo confirmamos con vos."],
+  faqs: [
+    { q: "¿Cómo hago mi pedido?", a: "Sumás los productos a tu pedido, completás tus datos y tocás enviar. Se abre WhatsApp con el detalle listo para mandar." },
+    { q: "¿Cuándo queda confirmado?", a: "El pedido queda confirmado cuando te respondemos por WhatsApp. Ahí también coordinamos el pago y la entrega." },
+  ],
 };

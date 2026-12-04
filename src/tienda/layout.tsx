@@ -6,7 +6,7 @@ import { formatArgentina } from "../shared/store-hours";
 import { useStoreStatus } from "../shared/use-store-status";
 import { useCart } from "./cart";
 import { useCatalog } from "./catalog";
-import { BagIcon, CheckIcon, InstagramIcon } from "./icons";
+import { BagIcon, CheckIcon, InstagramIcon, WhatsAppIcon } from "./icons";
 
 export function Layout() {
   const { settings } = useCatalog();
@@ -109,6 +109,19 @@ export function Layout() {
         </div>
       )}
 
+      {/* Botón flotante de WhatsApp: sube cuando está la barra "Ver pedido" y no se muestra en el carrito */}
+      {whatsappLink && pathname !== "/carrito" && (
+        <a
+          href={`${whatsappLink}?text=${encodeURIComponent("Hola! Tengo una consulta")}`}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Escribinos por WhatsApp"
+          className={`fixed right-4 z-30 grid h-14 w-14 place-items-center border border-oro bg-panel text-oro shadow-2xl active:bg-oro active:text-noche sm:bottom-6 ${count > 0 ? "bottom-[4.75rem]" : "bottom-5"}`}
+        >
+          <WhatsAppIcon />
+        </a>
+      )}
+
       {/* Cartelito de "agregado" */}
       {added && (
         <div className="animate-toast fixed bottom-20 left-1/2 z-40 flex w-[min(92vw,26rem)] -translate-x-1/2 items-center gap-3 border border-oro/60 bg-panel p-3 pr-4 shadow-2xl sm:bottom-8">
@@ -137,9 +150,11 @@ export function Layout() {
           <div className="text-sm">
             <p className="font-display text-xl font-semibold text-oro">Cómo comprar</p>
             <ol className="mt-2 space-y-1 text-crema/75">
-              <li>1. Elegí tus productos</li>
-              <li>2. Completá tus datos</li>
-              <li>3. Enviá el pedido por WhatsApp</li>
+              {settings.howToBuy.map((step, i) => (
+                <li key={i}>
+                  {i + 1}. {step}
+                </li>
+              ))}
             </ol>
           </div>
           <div className="text-sm">

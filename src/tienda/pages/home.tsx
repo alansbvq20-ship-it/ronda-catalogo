@@ -135,6 +135,23 @@ export function HomePage() {
           ))
         )}
       </div>
+
+      {/* ---------- Preguntas frecuentes ---------- */}
+      {settings.faqs.length > 0 && (
+        <section className="mx-auto mt-14 max-w-3xl px-5">
+          <h2 className="font-display text-[30px] font-semibold leading-none text-oro">Preguntas frecuentes</h2>
+          <div className="mt-3 h-px bg-oro/30" />
+          {settings.faqs.map((f, i) => (
+            <details key={i} className="group border-b border-oro/20">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold">
+                {f.q}
+                <span className="text-oro transition group-open:rotate-45" aria-hidden>+</span>
+              </summary>
+              <p className="pb-4 text-sm leading-relaxed text-crema/75">{f.a}</p>
+            </details>
+          ))}
+        </section>
+      )}
     </>
   );
 }

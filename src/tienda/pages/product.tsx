@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
 import { lineKey } from "../../shared/types";
 import { findVariant, hasVariants, isSoldOut, priceFrom, stockOf, totalStock, unitPriceOf } from "../../shared/variants";
-import { completeYourRound } from "../../shared/suggestions";
+import { completeYourRound, kindOf } from "../../shared/suggestions";
 import { Gallery } from "../gallery";
 import { OfferPrice } from "../offer-price";
 import { useCart } from "../cart";
@@ -151,6 +151,11 @@ export function ProductPage() {
           )}
           {stock !== null && stock > 0 && stock <= 3 && (
             <p className="text-sm font-medium text-calabaza-400">¡Quedan solo {stock}!</p>
+          )}
+          {kindOf(category) === "mate" && (
+            <Link to="/guia/curar-mate" className="text-sm text-oro underline underline-offset-4">
+              ¿Cómo se cura un mate nuevo?
+            </Link>
           )}
         </div>
       </div>

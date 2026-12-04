@@ -9,6 +9,13 @@ const base = {
   "aria-hidden": true,
 };
 
+export const WhatsAppIcon = ({ className = "h-7 w-7" }: P) => (
+  <svg viewBox="0 0 24 24" className={className} {...base}>
+    <path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.3l-4.5 1.2z" />
+    <path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.5-2-1-1 .8c-1-.4-1.9-1.300-2.300-2.300l.8-1-1-2L9 8.500z" />
+  </svg>
+);
+
 export const BagIcon = ({ className = "h-5 w-5" }: P) => (
   <svg viewBox="0 0 24 24" className={className} {...base}>
     <path d="M5 8h14l-1 12H6L5 8z" />

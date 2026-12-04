@@ -78,7 +78,12 @@ export type Settings = {
   heroImage: string | null; // foto de portada (data URL) o null = ilustración
   logo: string | null; // logo cuadrado (data URL) o null = nombre en texto
   instagram: string; // usuario, sin @
+  // ---- Confianza (se edita en Ajustes > Cómo comprar y preguntas) ----
+  howToBuy: string[]; // pasos de "Cómo comprar" (hasta 5)
+  faqs: Faq[]; // preguntas frecuentes (hasta 10)
 };
+
+export type Faq = { q: string; a: string };
 
 export type Delivery = "retiro" | "envio";
 export type PaymentMethod = "efectivo" | "transferencia" | "mercadopago";

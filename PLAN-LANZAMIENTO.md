@@ -78,7 +78,7 @@ Reglas y lógica:
   priorizando destacados y con stock.
 - En el carrito, si hay mate y no hay bombilla: "¿Le sumás una bombilla?" con botón para agregar.
 
-## [ ] Paso 6 · Contenido que da confianza
+## [x] Paso 6 · Contenido que da confianza
 
 - Sección "Cómo comprar" (3 pasos) y "Preguntas frecuentes" editables desde el panel (Ajustes), mostradas al final de la tienda.
 - Guía corta "Cómo curar tu mate" con link desde las fichas de mates.

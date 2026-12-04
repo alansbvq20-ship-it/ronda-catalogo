@@ -7,6 +7,7 @@ import { useAdmin } from "../auth";
 import { useAdminData } from "../orders-context";
 import { Card, PageTitle, inputClass } from "../ui";
 import { CategoriesManager } from "../categories";
+import { ConfianzaEditor } from "../confianza-editor";
 import { Hero } from "../../tienda/hero";
 import { HERO_IMAGE, LOGO_IMAGE, compressImage } from "../image";
 
@@ -167,6 +168,8 @@ export function SettingsPage() {
         )}
 
         {settings && <Portada key={settings.heroImage?.length ?? 0} onMessage={setMsg} />}
+
+        {settings && <ConfianzaEditor settings={settings} reloadSettings={reloadSettings} onMessage={setMsg} />}
 
         <CategoriesManager onMessage={setMsg} />
 

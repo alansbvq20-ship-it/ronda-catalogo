@@ -34,6 +34,21 @@ export type Product = {
 /** Fotos por producto: la 1ª (principal) va en el producto; las otras, en productImages/{id}. */
 export const MAX_PRODUCT_PHOTOS = 5;
 
+/**
+ * Una zona de reparto: localidades que se visitan ciertos días de la semana, con su costo de envío.
+ * Los días son ISO: 1 = lunes … 7 = domingo.
+ */
+export type DeliveryZone = {
+  id: string; // estable: los pedidos lo guardan
+  name: string; // "Zona Sur"
+  localities: string[]; // ["Quilmes", "Bernal", ...]
+  days: number[]; // días de reparto (1 a 7)
+  cost: number; // envío en pesos; 0 = gratis
+  freeFrom: number; // gratis desde este monto; 0 = nunca
+  hours: string; // horario aproximado, texto libre: "de 14 a 20 h"
+  active: boolean;
+};
+
 /** Una pausa programada: la tienda se pausa sola en `start` y se reabre sola en `end` (fechas ISO). */
 export type StorePause = { start: string; end: string };
 
@@ -47,6 +62,11 @@ export type Settings = {
   deliveryCost: number; // 0 = gratis o a coordinar
   freeDeliveryFrom: number; // 0 = nunca
   pickupInfo: string; // "Retiro en Quilmes centro, de 10 a 18 h"
+  // ---- Zonas de reparto (Tienda > Zonas de reparto). Sin zonas guardadas, el envío es el fijo de arriba ----
+  deliveryZones: DeliveryZone[]; // hasta 6
+  orderCutoffHour: number; // pedidos hasta esta hora (0 a 23) del día anterior al reparto
+  otherLocalityMode: "coordinar" | "fijo"; // "Otra localidad": a coordinar por WhatsApp o costo fijo
+  otherLocalityCost: number; // el costo fijo (solo con modo "fijo")
   defaultLocality: string; // "Quilmes, Buenos Aires": se agrega a las direcciones de los pedidos para "Cómo llegar"
   // ---- Portada (se edita en Ajustes > Portada) ----
   announcement: string; // barra de arriba: "Envío gratis desde $60.000"
@@ -101,6 +121,12 @@ export type Order = {
   address: string;
   notes: string;
   paymentMethod: PaymentMethod;
+  // Envío por zonas (los pedidos viejos, los de retiro y los de antes de las zonas no lo tienen)
+  zoneId?: string; // id de la zona, o "otra" (otra localidad)
+  zoneName?: string; // nombre de la zona en ese momento
+  locality?: string; // "Bernal"
+  deliveryDate?: string | null; // día de entrega "2026-12-11" (hora de Argentina); null/ausente = a coordinar
+  deliveryHours?: string; // "de 14 a 20 h"
   source: OrderSource; // los pedidos viejos no lo tienen: se leen como "catalogo"
   status: OrderStatus;
   paid: boolean;

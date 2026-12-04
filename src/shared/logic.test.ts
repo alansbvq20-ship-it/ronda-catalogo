@@ -31,7 +31,8 @@ import { seedProducts, seedSettings } from "./seed";
 import type { Order, Product } from "./types";
 import { adjustStock, isSoldOut, priceFrom, totalStock, unitPriceOf } from "./variants";
 
-const settings = { ...seedSettings, deliveryCost: 6500, freeDeliveryFrom: 60000 };
+// Sin zonas (envío fijo de Ajustes): así funcionaba la tienda antes de las zonas de reparto.
+const settings = { ...seedSettings, deliveryZones: [], deliveryCost: 6500, freeDeliveryFrom: 60000 };
 const mate = seedProducts.find((p) => p.slug === "mate-camionero")!; // $45.000, stock 10
 const yerba = seedProducts.find((p) => p.slug === "yerba-tradicional-1kg")!; // $7.900
 const sinStock = seedProducts.find((p) => p.stock === 0)!;

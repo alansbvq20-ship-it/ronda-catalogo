@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router";
 import { matchesOrderSearch, ORDER_FILTERS } from "../../shared/order-logic";
 import type { OrderSource } from "../../shared/types";
 import { useAdminData } from "../orders-context";
+import { DeliveriesView } from "../deliveries-view";
+import { groupDeliveries } from "../../shared/delivery";
 import { OrderCard } from "../order-card";
 import { RoutePlanner } from "../route-planner";
 import { Card, PageTitle, inputClass } from "../ui";
@@ -17,6 +19,7 @@ export function OrdersPage() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
 
+  const view = params.get("v") === "repartos" ? "repartos" : "pedidos";
   const source: OrderSource = params.get("o") === "particular" ? "particular" : "catalogo";
   const filter = ORDER_FILTERS.find((f) => f.key === params.get("f")) ?? ORDER_FILTERS[0];
 
@@ -25,6 +28,7 @@ export function OrdersPage() {
     const o = next.o ?? source;
     const f = next.f ?? filter.key;
     const query: Record<string, string> = {};
+    if (view === "repartos") query.v = "repartos";
     if (o !== "catalogo") query.o = o;
     if (f !== ORDER_FILTERS[0].key) query.f = f;
     setParams(query);
@@ -46,6 +50,32 @@ export function OrdersPage() {
         Pedidos
       </PageTitle>
 
+      {/* Pedidos (lista y filtros) o Repartos (agrupados por día de entrega y zona) */}
+      <div className="mb-4 grid grid-cols-2 gap-2" role="tablist" aria-label="Vista de pedidos">
+        {(
+          [
+            { key: "pedidos", label: "Pedidos" },
+            { key: "repartos", label: "Repartos" },
+          ] as const
+        ).map((v) => (
+          <button
+            key={v.key}
+            type="button"
+            role="tab"
+            aria-selected={view === v.key}
+            onClick={() => setParams(v.key === "repartos" ? { v: "repartos" } : {})}
+            className={`min-h-11 border px-2 text-sm font-semibold uppercase tracking-[0.12em] ${view === v.key ? "border-oro bg-oro text-noche" : "border-oro/40 text-crema"}`}
+          >
+            {v.label}
+            {v.key === "repartos" && groupDeliveries(orders).length > 0 && ` (${groupDeliveries(orders).length})`}
+          </button>
+        ))}
+      </div>
+
+      {view === "repartos" ? (
+        loaded ? <DeliveriesView orders={orders} settings={settings} /> : <p className="text-crema/70">Cargando pedidos…</p>
+      ) : (
+        <>
       <RoutePlanner orders={orders} defaultLocality={settings?.defaultLocality ?? ""} />
 
       {ordersError && (
@@ -126,6 +156,8 @@ export function OrdersPage() {
             </li>
           ))}
         </ul>
+      )}
+        </>
       )}
     </>
   );

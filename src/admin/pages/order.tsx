@@ -3,6 +3,7 @@ import { useAdminData } from "../orders-context";
 import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
 import { directionsUrl, formatArPhone, hasPriceToConfirm, lineTotal, normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
+import { deliveryPromise, orderAddress } from "../../shared/delivery";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import { itemLabel } from "../../shared/variants";
@@ -154,16 +155,23 @@ export function OrderPage() {
         <p className="text-sm">
           {order.delivery === "envio" ? (
             <>
-              <span className="font-medium">Envío a:</span> {order.address}
+              <span className="font-medium">Envío a:</span> {orderAddress(order)}
             </>
           ) : (
             <span className="font-medium">Retira</span>
           )}
         </p>
+        {order.delivery === "envio" && order.zoneName && (
+          <p className="text-sm">
+            <span className="font-medium">Zona:</span> {order.zoneName}
+            {" · "}
+            {deliveryPromise(order) ? <span className="font-medium text-oro">{deliveryPromise(order)}</span> : "a coordinar"}
+          </p>
+        )}
         {order.notes && <p className="rounded-none bg-oro/5 p-2 text-sm">“{order.notes}”</p>}
         <div className="mt-1 flex flex-wrap gap-2">
           {order.delivery === "envio" && order.address.trim() && (
-            <a href={directionsUrl(order.address, settings?.defaultLocality)} target="_blank" rel="noreferrer" className="btn-oro px-4 py-2">
+            <a href={directionsUrl(orderAddress(order), settings?.defaultLocality)} target="_blank" rel="noreferrer" className="btn-oro px-4 py-2">
               Cómo llegar
             </a>
           )}

@@ -231,6 +231,7 @@ export function createDemoRepo(): Repo {
       const order = db.orders.find((o) => o.id === id);
       if (!order) throw new Error("Pedido inexistente");
       if (changes.paymentMethod) order.paymentMethod = changes.paymentMethod;
+      if (changes.deliveryDate) order.deliveryDate = changes.deliveryDate;
       if (changes.paid !== undefined) {
         order.paid = changes.paid;
         order.paidAt = changes.paid ? (order.paidAt ?? now()) : null;

@@ -14,6 +14,7 @@ import {
   whatsappUrl,
   WHATSAPP_NUDGE_TEXT,
 } from "../shared/order-logic";
+import { deliveryPromise, orderAddress, shippingText } from "../shared/delivery";
 import { repo } from "../shared/repo";
 import { PAYMENT_LABEL, type Order } from "../shared/types";
 import { itemLabel } from "../shared/variants";
@@ -56,7 +57,7 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
 
   async function copyAddress() {
     try {
-      await navigator.clipboard.writeText(order.address);
+      await navigator.clipboard.writeText(orderAddress(order));
       setCopied(true);
     } catch {
       setError("No se pudo copiar. Mantené apretada la dirección para copiarla a mano.");
@@ -102,12 +103,19 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
         <p>
           {order.delivery === "envio" ? (
             <>
-              <span className="text-crema/70">Envío a:</span> {order.address || "sin dirección"}
+              <span className="text-crema/70">Envío a:</span> {orderAddress(order) || "sin dirección"}
             </>
           ) : (
             <span className="text-crema/70">Retira en el local</span>
           )}
         </p>
+        {order.delivery === "envio" && order.zoneName && (
+          <p>
+            <span className="text-crema/70">Zona:</span> {order.zoneName}
+            {" · "}
+            {deliveryPromise(order) ? <span className="font-medium text-oro">{deliveryPromise(order)}</span> : "a coordinar"}
+          </p>
+        )}
         <p>
           <span className="text-crema/70">Pago:</span> {PAYMENT_LABEL[order.paymentMethod]}
         </p>
@@ -146,7 +154,7 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
           {order.delivery === "envio" && (
             <p className="mt-2 flex justify-between text-sm text-crema/70">
               <span>Envío</span>
-              <span className="tabular-nums">{order.deliveryCost ? formatARS(order.deliveryCost) : "A coordinar / gratis"}</span>
+              <span className="tabular-nums">{order.zoneId && settings ? shippingText(order, settings) : order.deliveryCost ? formatARS(order.deliveryCost) : "A coordinar / gratis"}</span>
             </p>
           )}
           <p className="mt-2 flex items-baseline justify-between border-t border-oro/20 pt-2 font-display text-3xl font-semibold text-oro">
@@ -197,7 +205,7 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
           Escribirle
         </a>
         {delivery && (
-          <a href={directionsUrl(order.address, settings?.defaultLocality)} target="_blank" rel="noreferrer" className="btn-oro">
+          <a href={directionsUrl(orderAddress(order), settings?.defaultLocality)} target="_blank" rel="noreferrer" className="btn-oro">
             Cómo llegar
           </a>
         )}

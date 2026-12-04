@@ -10,6 +10,8 @@ import { lineKey, PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMet
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
 import { Stepper } from "../product-card";
+import { activeZones, resolveDelivery, zonesEnabled, type DeliveryChoice } from "../../shared/delivery";
+import { DeliveryChooser, EMPTY_CHOICE } from "../delivery-chooser";
 
 const input = "campo";
 
@@ -29,6 +31,7 @@ export function CartPage() {
   const { items, issues, ready, subtotal, hasPriceToConfirm, setQuantity, remove, clear } = useCart();
   const hasIssues = Object.keys(issues).length > 0;
   const [delivery, setDelivery] = useState<Delivery>("envio");
+  const [choice, setChoice] = useState<DeliveryChoice>(EMPTY_CHOICE); // localidad y día de entrega (si la tienda reparte por zonas)
   const [payment, setPayment] = useState<PaymentMethod>("transferencia");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -74,8 +77,14 @@ export function CartPage() {
     );
   }
 
-  const shipping = deliveryCost(settings, delivery, subtotal);
-  const missingForFree = settings.freeDeliveryFrom > 0 ? settings.freeDeliveryFrom - subtotal : 0;
+  const byZones = zonesEnabled(settings);
+  const resolved = delivery === "envio" && byZones ? resolveDelivery(settings, choice, subtotal) : null;
+  // Con zonas el envío sale de la localidad elegida; sin zonas, del envío fijo de Ajustes.
+  const shipping = delivery === "retiro" ? 0 : byZones ? (resolved && !("error" in resolved) ? resolved.cost : 0) : deliveryCost(settings, delivery, subtotal);
+  const shippingLabel = shipping > 0 ? formatARS(shipping) : byZones ? (resolved && !("error" in resolved) ? (resolved.toCoordinate ? "A coordinar" : "Gratis") : "Elegí tu localidad") : settings.deliveryCost > 0 ? "Gratis" : "A coordinar";
+  const chosenZone = activeZones(settings).find((z) => z.id === choice.zoneId);
+  const freeFrom = byZones ? (chosenZone?.freeFrom ?? 0) : settings.freeDeliveryFrom;
+  const missingForFree = freeFrom > 0 ? freeFrom - subtotal : 0;
 
   async function send(form: FormData) {
     setError(null);
@@ -102,6 +111,9 @@ export function CartPage() {
           address: text("address"),
           notes: text("notes"),
           paymentMethod: payment,
+          zoneId: byZones ? choice.zoneId : undefined,
+          locality: byZones ? choice.locality : undefined,
+          deliveryDate: byZones ? choice.deliveryDate : undefined,
           cart: items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })),
         },
         products,
@@ -186,7 +198,21 @@ export function CartPage() {
               </label>
             ))}
             {delivery === "envio" ? (
-              <input name="address" defaultValue={customer.address} placeholder="Dirección y localidad" autoComplete="street-address" required className={`${input} mt-1`} />
+              <>
+                {byZones && (
+                  <div className="mt-1">
+                    <DeliveryChooser settings={settings} subtotal={subtotal} choice={choice} onChange={setChoice} />
+                  </div>
+                )}
+                <input
+                  name="address"
+                  defaultValue={customer.address}
+                  placeholder={byZones ? "Calle y número (y piso, si hay)" : "Dirección y localidad"}
+                  autoComplete="street-address"
+                  required
+                  className={`${input} mt-1`}
+                />
+              </>
             ) : (
               settings.pickupInfo && <p className="text-sm text-crema/75">{settings.pickupInfo}</p>
             )}
@@ -218,7 +244,7 @@ export function CartPage() {
             {delivery === "envio" && (
               <div className="flex justify-between">
                 <dt>Envío</dt>
-                <dd className="tabular-nums">{shipping > 0 ? formatARS(shipping) : settings.deliveryCost > 0 ? "Gratis" : "A coordinar"}</dd>
+                <dd className="tabular-nums">{shippingLabel}</dd>
               </div>
             )}
             <div className="flex items-baseline justify-between pt-2 font-display text-3xl font-semibold text-oro">

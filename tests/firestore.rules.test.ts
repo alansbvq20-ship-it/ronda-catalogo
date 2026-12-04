@@ -4,6 +4,7 @@
 //   npm run test:rules
 //
 import { readFileSync } from "node:fs";
+import { addDays, arDate, deliveryInstant, nextDeliveryDates } from "../src/shared/delivery";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   assertFails,
@@ -526,5 +527,107 @@ describe("reserva de stock con variantes", () => {
     await assertFails(updateDoc(doc(visitor(), "products/cuero"), { variants: variantes(0, 0) }));
     await assertFails(updateDoc(doc(stranger(), "products/cuero"), { variants: variantes(0, 0) }));
     await assertSucceeds(updateDoc(doc(admin(), "products/cuero"), { variants: variantes(9, 9) }));
+  });
+});
+
+describe("envío por zonas", () => {
+  const zones = [
+    { id: "zona-sur", name: "Zona Sur", localities: ["Quilmes", "Bernal"], days: [1, 4], cost: 0, freeFrom: 0, hours: "de 14 a 20 h", active: true },
+    { id: "capital", name: "Capital Federal", localities: ["Capital Federal"], days: [3], cost: 6500, freeFrom: 50000, hours: "de 14 a 20 h", active: true },
+    { id: "apagada", name: "Apagada", localities: ["Lanús"], days: [2], cost: 100, freeFrom: 0, hours: "", active: false },
+  ];
+  const zoneSettings = (extra: Record<string, unknown> = {}) => ({
+    storeOpen: true,
+    storeName: "Ronda",
+    deliveryZones: zones,
+    orderCutoffHour: 20,
+    otherLocalityMode: "coordinar",
+    otherLocalityCost: 0,
+    ...extra,
+  });
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(fs(ctx), "settings/store"), zoneSettings());
+    });
+  });
+
+  // Próximo día de reparto de una zona que todavía se puede pedir: la misma cuenta que usa la tienda.
+  const nextDate = (zone: (typeof zones)[number], n = 0) => nextDeliveryDates(zone, zoneSettings() as never, Date.now(), n + 1)[n];
+  const stamp = (date: string) => Timestamp.fromDate(deliveryInstant(date));
+
+  function envio(zoneId: string, locality: string, date: string | null, extra: Record<string, unknown> = {}) {
+    const z = zones.find((x) => x.id === zoneId);
+    return {
+      delivery: "envio",
+      address: "Calle 123",
+      zoneId,
+      zoneName: z?.name ?? "Otra localidad",
+      locality,
+      deliveryHours: z?.hours ?? "",
+      ...(date ? { deliveryDate: stamp(date) } : {}),
+      ...extra,
+    };
+  }
+
+  it("un envío a una zona con su costo, localidad y día de reparto entra", async () => {
+    await assertSucceeds(placeOrder(visitor(), envio("zona-sur", "Bernal", nextDate(zones[0]))));
+  });
+
+  it("el costo tiene que ser el de la zona (o 0 si pasa el 'gratis desde')", async () => {
+    const date = nextDate(zones[1]);
+    await assertFails(placeOrder(visitor(), envio("capital", "Capital Federal", date, { deliveryCost: 0, total: 1000 }))); // subtotal 1000: no llega a gratis
+    await assertFails(placeOrder(visitor(), envio("capital", "Capital Federal", date, { deliveryCost: 100, total: 1100 })));
+    await assertSucceeds(placeOrder(visitor(), envio("capital", "Capital Federal", date, { deliveryCost: 6500, total: 7500 })));
+    await assertSucceeds(placeOrder(visitor(), envio("capital", "Capital Federal", date, { subtotal: 50000, deliveryCost: 0, total: 50000, items: [{ productId: "visible", name: "Mate", category: "mates", unitPrice: 50000, quantity: 1 }] })));
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Bernal", nextDate(zones[0]), { deliveryCost: 500, total: 1500 }))); // la zona sur es gratis
+  });
+
+  it("la localidad tiene que ser de la zona, y la zona tiene que existir y estar activa", async () => {
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Capital Federal", nextDate(zones[0]))));
+    await assertFails(placeOrder(visitor(), envio("inventada", "Bernal", nextDate(zones[0]))));
+    await assertFails(placeOrder(visitor(), envio("apagada", "Lanús", nextDate({ days: [2] } as never), { deliveryCost: 100, total: 1100 })));
+  });
+
+  it("el día de entrega tiene que ser un día de reparto de la zona y todavía poder pedirse", async () => {
+    const valida = nextDate(zones[0]);
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Bernal", addDays(valida, 1)))); // otro día de la semana
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Bernal", null))); // sin fecha
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Bernal", arDate(Date.now())))); // hoy ya no se puede (hora límite del día anterior)
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Bernal", addDays(valida, 70)))); // demasiado lejos
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Bernal", valida, { deliveryDate: "2026-12-10" }))); // no es una fecha de verdad
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Bernal", valida, { deliveryDate: Timestamp.fromDate(new Date(`${valida}T08:00:00Z`)) }))); // hora que no es la de reparto
+  });
+
+  it("Otra localidad: sin fecha, costo 0 si es a coordinar o el fijo si se configuró", async () => {
+    await assertSucceeds(placeOrder(visitor(), envio("otra", "La Plata", null)));
+    await assertFails(placeOrder(visitor(), envio("otra", "La Plata", null, { deliveryCost: 500, total: 1500 })));
+    await assertFails(placeOrder(visitor(), envio("otra", "La Plata", nextDate(zones[0])))); // sin día fijo
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(fs(ctx), "settings/store"), zoneSettings({ otherLocalityMode: "fijo", otherLocalityCost: 9000 }));
+    });
+    await assertSucceeds(placeOrder(visitor(), envio("otra", "La Plata", null, { deliveryCost: 9000, total: 10000 })));
+    await assertFails(placeOrder(visitor(), envio("otra", "La Plata", null, { deliveryCost: 0 })));
+  });
+
+  it("retiro: sin costo y sin datos de zona; con zonas cargadas, un envío sin zona no entra", async () => {
+    await assertSucceeds(placeOrder(visitor(), { delivery: "retiro" }));
+    await assertFails(placeOrder(visitor(), { delivery: "retiro", deliveryCost: 500, total: 1500 }));
+    await assertFails(placeOrder(visitor(), { delivery: "retiro", zoneId: "zona-sur", locality: "Bernal", zoneName: "Zona Sur" }));
+    await assertFails(placeOrder(visitor(), { delivery: "envio", address: "Calle 123" })); // sin zona
+  });
+
+  it("sin zonas cargadas todavía, el envío funciona como antes y no acepta datos de zona", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(fs(ctx), "settings/store"), { storeOpen: true, storeName: "Ronda" });
+    });
+    await assertSucceeds(placeOrder(visitor(), { delivery: "envio", address: "Calle 123", deliveryCost: 6500, total: 7500 }));
+    await assertFails(placeOrder(visitor(), envio("zona-sur", "Bernal", nextDate(zones[0]))));
+  });
+
+  it("solo el admin guarda zonas, y hasta 6", async () => {
+    await assertFails(updateDoc(doc(visitor(), "settings/store"), { deliveryZones: [] }));
+    await assertSucceeds(updateDoc(doc(admin(), "settings/store"), { deliveryZones: zones }));
+    await assertFails(updateDoc(doc(admin(), "settings/store"), { deliveryZones: [...zones, ...zones, ...zones] }));
   });
 });

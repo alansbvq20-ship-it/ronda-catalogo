@@ -25,6 +25,7 @@ import {
   type DocumentSnapshot,
 } from "firebase/firestore";
 import { repriceOrder, stockDirection, stockLineDeltas } from "../order-logic";
+import { dateFromInstant, deliveryInstant } from "../delivery";
 import { adjustStock, normalizeVariants, stockLinesByProduct, stockUpdate, type StockLine } from "../variants";
 import { seedCategories, seedProducts, seedSettings } from "../seed";
 import type { Category, Order, Product, Settings } from "../types";
@@ -39,6 +40,8 @@ function settingsFromFirestore(data: Record<string, unknown> | undefined): Setti
   return {
     ...DEFAULT_SETTINGS,
     ...(data as Partial<Settings> | undefined),
+    // Sin zonas guardadas, la tienda cobra el envío fijo (las reglas tampoco exigen zona hasta que las guardes).
+    deliveryZones: Array.isArray(data?.deliveryZones) ? (data.deliveryZones as Settings["deliveryZones"]) : [],
     pausedUntil: stamp(data?.pausedUntil),
     pauses: pauses.flatMap((p) => {
       const start = stamp(p.start);
@@ -76,6 +79,8 @@ function toOrder(snap: DocumentSnapshot): Order {
     createdAt: toIso(d.createdAt),
     updatedAt: toIso(d.updatedAt),
     paidAt: d.paidAt ? toIso(d.paidAt) : null,
+    // El día de entrega se guarda como Timestamp (mediodía de Argentina) para que las reglas calculen el día de la semana
+    ...(d.deliveryDate !== undefined ? { deliveryDate: d.deliveryDate instanceof Timestamp ? dateFromInstant(d.deliveryDate.toDate()) : null } : {}),
   };
 }
 
@@ -219,6 +224,7 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
           tx.update(counterRef, { next: next + 1 });
           tx.set(doc(ordersCol, String(next)), {
             ...draft,
+            ...(draft.deliveryDate ? { deliveryDate: Timestamp.fromDate(deliveryInstant(draft.deliveryDate)) } : {}),
             number: next,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -342,6 +348,7 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
     async updateOrder(id, changes) {
       const update: Record<string, unknown> = { updatedAt: serverTimestamp() };
       if (changes.paymentMethod) update.paymentMethod = changes.paymentMethod;
+      if (changes.deliveryDate) update.deliveryDate = Timestamp.fromDate(deliveryInstant(changes.deliveryDate));
       if (changes.paid !== undefined) {
         update.paid = changes.paid;
         update.paidAt = changes.paid ? serverTimestamp() : null;

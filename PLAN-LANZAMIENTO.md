@@ -34,7 +34,7 @@ precio opcional (si no, usa el del producto), stock propio y foto opcional.
 - Stock y reserva por variante (respetando cómo funciona hoy la reserva al enviar el pedido).
 - Actualizá order-logic, reglas y pruebas. Mostrame el plan antes de tocar código.
 
-## [ ] Paso 3 · Zonas de envío y días de reparto
+## [x] Paso 3 · Zonas de envío y días de reparto
 
 Quiero organizar los envíos por ZONAS con su DÍA de reparto (por ejemplo: lunes y jueves Zona Sur, miércoles Capital Federal),
 en vez de repartir todos los días a todos lados. Mostrame el plan antes de tocar código.

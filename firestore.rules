@@ -45,7 +45,9 @@ service cloud.firestore {
 
     function validPauseSettings(d) {
       return (!('pausedUntil' in d) || d.pausedUntil == null || d.pausedUntil is timestamp)
-        && (!('pauses' in d) || (d.pauses is list && d.pauses.size() <= 5));
+        && (!('pauses' in d) || (d.pauses is list && d.pauses.size() <= 5))
+        // Zonas de reparto: hasta 6 (validListedZone solo mira las primeras 6)
+        && (!('deliveryZones' in d) || (d.deliveryZones is list && d.deliveryZones.size() <= 6));
     }
 
     // ¿La tienda está tomando pedidos AHORA? Es la misma cuenta que hace src/shared/store-hours.ts
@@ -205,6 +207,63 @@ service cloud.firestore {
       allow create: if isAdmin() || isValidNewOrder(orderId, request.resource.data);
     }
 
+    // ---------- Envío por zonas ----------
+    // Settings guarda deliveryZones = [{ id, name, localities, days, cost, freeFrom, hours, active }, ...] (hasta 6),
+    // orderCutoffHour, otherLocalityMode ('coordinar' | 'fijo') y otherLocalityCost. La cuenta es la de
+    // src/shared/delivery.ts (resolveDelivery): si cambiás una, cambiá la otra y corré las pruebas.
+    //   - Retiro: sin costo y sin datos de zona.
+    //   - Con zonas cargadas, un envío tiene que traer zona + localidad de esa zona + costo exacto de la zona
+    //     (0 si pasa "gratis desde") + un día de entrega que sea día de reparto de la zona y que todavía se pueda
+    //     pedir (hora límite del día anterior). Las pausas de la tienda NO se miran acá (solo las ve la pantalla).
+    //   - "Otra localidad" (zoneId 'otra'): sin fecha, y costo 0 o el fijo de Ajustes.
+    //   - Sin zonas cargadas todavía: como antes (el envío no se valida y no puede traer datos de zona).
+    // El día de entrega se guarda como Timestamp al mediodía de Argentina (15:00 UTC): así dayOfWeek() da el día
+    // correcto (1 = lunes … 7 = domingo) y la hora límite es una resta fija.
+    function zonesConfigured(s) {
+      return ('deliveryZones' in s) && s.deliveryZones is list && s.deliveryZones.size() > 0;
+    }
+
+    function validDelivery(s, o) {
+      return o.delivery == 'retiro'
+        ? (o.deliveryCost == 0 && !('zoneId' in o) && !('locality' in o) && !('deliveryDate' in o))
+        : (zonesConfigured(s) ? validZoneDelivery(s, o) : !('zoneId' in o));
+    }
+
+    function validZoneDelivery(s, o) {
+      return ('zoneId' in o) && o.zoneId is string
+        && ('zoneName' in o) && isText(o.zoneName, 1, 60)
+        && ('locality' in o) && isText(o.locality, 2, 80)
+        && (!('deliveryHours' in o) || isText(o.deliveryHours, 0, 40))
+        && (o.zoneId == 'otra' ? validOtherLocality(s, o) : validListedZone(s, o));
+    }
+
+    function validOtherLocality(s, o) {
+      return (!('deliveryDate' in o) || o.deliveryDate == null)
+        && o.deliveryCost == ((('otherLocalityMode' in s) && s.otherLocalityMode == 'fijo') ? s.otherLocalityCost : 0);
+    }
+
+    function zoneIs(s, i, id) {
+      return s.deliveryZones.size() > i && s.deliveryZones[i].id == id && s.deliveryZones[i].active == true;
+    }
+
+    function validListedZone(s, o) {
+      let z = zoneIs(s, 0, o.zoneId) ? s.deliveryZones[0]
+            : zoneIs(s, 1, o.zoneId) ? s.deliveryZones[1]
+            : zoneIs(s, 2, o.zoneId) ? s.deliveryZones[2]
+            : zoneIs(s, 3, o.zoneId) ? s.deliveryZones[3]
+            : zoneIs(s, 4, o.zoneId) ? s.deliveryZones[4]
+            : zoneIs(s, 5, o.zoneId) ? s.deliveryZones[5]
+            : null;
+      return z != null
+        && o.locality in z.localities
+        && o.deliveryCost == ((z.freeFrom > 0 && o.subtotal >= z.freeFrom) ? 0 : z.cost)
+        && ('deliveryDate' in o) && o.deliveryDate is timestamp
+        && o.deliveryDate.hours() == 15 && o.deliveryDate.minutes() == 0 && o.deliveryDate.seconds() == 0
+        && o.deliveryDate.dayOfWeek() in z.days
+        && request.time < o.deliveryDate - duration.value(36 - s.orderCutoffHour, 'h')
+        && o.deliveryDate < request.time + duration.value(45, 'd');
+    }
+
     function isValidNewOrder(orderId, o) {
       let counter = get(/databases/$(database)/documents/counters/orders).data;
       let counterAfter = getAfter(/databases/$(database)/documents/counters/orders).data;
@@ -223,7 +282,8 @@ service cloud.firestore {
                             'total', 'stockApplied', 'items'])
         && o.keys().hasOnly(['number', 'createdAt', 'updatedAt', 'customerName', 'phone', 'delivery', 'address',
                              'notes', 'paymentMethod', 'status', 'paid', 'paidAt', 'subtotal', 'deliveryCost',
-                             'total', 'stockApplied', 'items', 'source'])
+                             'total', 'stockApplied', 'items', 'source',
+                             'zoneId', 'zoneName', 'locality', 'deliveryDate', 'deliveryHours'])
         // El origen es opcional (versiones viejas de la tienda no lo mandan), pero un visitante
         // solo puede crear pedidos "catalogo": los "particular" los carga únicamente el admin.
         && (!('source' in o) || o.source == 'catalogo')
@@ -238,6 +298,8 @@ service cloud.firestore {
         && (o.delivery == 'retiro' || o.address.size() >= 5)
         && isText(o.notes, 0, 500)
         && o.paymentMethod in ['efectivo', 'transferencia', 'mercadopago']
+        // Envío: el costo y el día de entrega tienen que salir de la zona (ver validDelivery)
+        && validDelivery(settings, o)
         // Un pedido nuevo siempre arranca así
         && o.status == 'nuevo'
         && o.paid == false

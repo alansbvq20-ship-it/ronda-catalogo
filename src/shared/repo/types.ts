@@ -13,6 +13,10 @@ export type NewOrderInput = {
   address: string;
   notes: string;
   paymentMethod: PaymentMethod;
+  // Envío por zonas (solo con delivery "envio" y la tienda con zonas cargadas)
+  zoneId?: string;
+  locality?: string;
+  deliveryDate?: string | null; // "2026-12-11"
   cart: { productId: string; variantId?: string; quantity: number }[];
 };
 
@@ -72,7 +76,8 @@ export interface Repo {
   listOrdersForReport(from: Date): Promise<Order[]>;
   /** Cambia el estado y ajusta el stock (descuenta al confirmar, devuelve al cancelar). */
   setOrderStatus(id: string, status: OrderStatus): Promise<void>;
-  updateOrder(id: string, changes: { paid?: boolean; paymentMethod?: PaymentMethod }): Promise<void>;
+  /** deliveryDate: mueve el pedido a otro día de reparto ("2026-12-11"). */
+  updateOrder(id: string, changes: { paid?: boolean; paymentMethod?: PaymentMethod; deliveryDate?: string }): Promise<void>;
   /**
    * Corrige el precio de cada línea (en el mismo orden que los productos del pedido) y el envío; recalcula el total.
    * Con `quantities` también cambia las cantidades y ajusta el stock por la diferencia (si el pedido lo retiene).

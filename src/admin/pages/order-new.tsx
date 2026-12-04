@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { formatARS, formatPrice } from "../../shared/format";
 import { deliveryCost, prepareParticularOrder } from "../../shared/order-logic";
+import { activeZones, formatDeliveryDate, nextDeliveryDates, OTHER_ZONE_ID, resolveDelivery, zonesEnabled } from "../../shared/delivery";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import { lineKey, PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
@@ -23,6 +24,10 @@ export function NewOrderPage() {
   const [phoneChecked, setPhoneChecked] = useState(false); // ya intentó guardar: mostrar el error del celular
   const [delivery, setDelivery] = useState<Delivery>("retiro");
   const [address, setAddress] = useState("");
+  // Zona de reparto (solo si la tienda tiene zonas): "zona|localidad", o "otra". Opcional: sin zona va a "A coordinar".
+  const [zoneKey, setZoneKey] = useState("");
+  const [otherLocality, setOtherLocality] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("efectivo");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
@@ -35,7 +40,11 @@ export function NewOrderPage() {
   const all = products.data ?? [];
   const byId = (id: string) => all.find((p) => p.id === id);
   const subtotal = lines.reduce((n, l) => n + (Number(l.unitPrice) || 0) * l.quantity, 0);
-  const autoShipping = settings ? deliveryCost(settings, delivery, subtotal) : 0;
+  const [zoneId, zoneLocality] = zoneKey === OTHER_ZONE_ID ? [OTHER_ZONE_ID, otherLocality] : zoneKey.split("|");
+  const zone = settings ? activeZones(settings).find((z) => z.id === zoneId) : undefined;
+  const zoneDates = zone && settings ? nextDeliveryDates(zone, settings, Date.now(), 6, true) : []; // el admin puede elegir también el día más cercano
+  const picked = settings && zonesEnabled(settings) && delivery === "envio" && zoneId ? resolveDelivery(settings, { zoneId, locality: zoneLocality, deliveryDate: deliveryDate || null }, subtotal, Date.now(), true) : null;
+  const autoShipping = settings ? (picked && !("error" in picked) ? picked.cost : deliveryCost(settings, delivery, subtotal)) : 0;
   const shipping = delivery === "retiro" ? 0 : shippingOverride === null ? autoShipping : Number(shippingOverride) || 0;
 
   const addProduct = (id: string) => {
@@ -59,6 +68,9 @@ export function NewOrderPage() {
         address,
         notes,
         paymentMethod,
+        zoneId: delivery === "envio" && zoneId ? zoneId : undefined,
+        locality: delivery === "envio" && zoneId ? zoneLocality : undefined,
+        deliveryDate: delivery === "envio" && zoneId && zoneId !== OTHER_ZONE_ID ? deliveryDate : undefined,
         cart: lines.map((l) => ({
           productId: l.productId,
           variantId: l.variantId,
@@ -145,8 +157,53 @@ export function NewOrderPage() {
           {delivery === "envio" && (
             <label className={label}>
               <span className={labelText}>Dirección</span>
-              <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Calle y número, localidad" className="campo" />
+              <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={settings && zonesEnabled(settings) ? "Calle y número" : "Calle y número, localidad"} className="campo" />
             </label>
+          )}
+          {delivery === "envio" && settings && zonesEnabled(settings) && (
+            <>
+              <label className={label}>
+                <span className={labelText}>Zona de reparto (opcional)</span>
+                <select
+                  value={zoneKey}
+                  onChange={(e) => {
+                    const key = e.target.value;
+                    setZoneKey(key);
+                    const z = activeZones(settings).find((x) => x.id === key.split("|")[0]);
+                    setDeliveryDate(z ? (nextDeliveryDates(z, settings, Date.now(), 1, true)[0] ?? "") : "");
+                  }}
+                  className="campo"
+                >
+                  <option value="">Sin zona (a coordinar)</option>
+                  {activeZones(settings).map((z) => (
+                    <optgroup key={z.id} label={z.name}>
+                      {z.localities.map((l) => (
+                        <option key={l} value={`${z.id}|${l}`}>
+                          {l}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  <option value={OTHER_ZONE_ID}>Otra localidad…</option>
+                </select>
+              </label>
+              {zoneKey === OTHER_ZONE_ID && (
+                <input value={otherLocality} onChange={(e) => setOtherLocality(e.target.value)} placeholder="Localidad" aria-label="Localidad" className="campo" />
+              )}
+              {zone && (
+                <label className={label}>
+                  <span className={labelText}>Día de entrega</span>
+                  <select value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} className="campo">
+                    {zoneDates.map((d) => (
+                      <option key={d} value={d}>
+                        {formatDeliveryDate(d)}
+                        {zone.hours ? ` · ${zone.hours}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </>
           )}
           <label className={label}>
             <span className={labelText}>Forma de pago</span>

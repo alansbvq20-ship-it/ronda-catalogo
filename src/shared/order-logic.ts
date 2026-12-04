@@ -13,6 +13,7 @@ import {
 } from "./types";
 import type { NewOrderInput, OrderDraft } from "./repo/types";
 import { storeStatus } from "./store-hours";
+import { deliveryPromise, resolveDelivery, shippingText, zonesEnabled } from "./delivery";
 import { adjustStock, findVariant, hasVariants, itemLabel, stockLinesByProduct, unitPriceOf, type StockLine } from "./variants";
 
 export { stockShortage } from "./variants";
@@ -93,14 +94,15 @@ export function whatsappOrderText(order: Order, settings: Settings) {
     ...order.items.map((i) => `• ${i.quantity} × ${itemLabel(i)} — ${i.unitPrice === null ? PRICE_ON_REQUEST : formatARS(lineTotal(i))}`),
     ``,
     `${partial ? "Subtotal parcial" : "Subtotal"}: ${formatARS(order.subtotal)}`,
-    order.delivery === "envio"
-      ? `Envío: ${order.deliveryCost > 0 ? formatARS(order.deliveryCost) : settings.deliveryCost > 0 ? "gratis" : "a coordinar"}`
-      : `Retiro en el local`,
+    order.delivery === "envio" ? `Envío: ${shippingText(order, settings)}` : `Retiro en el local`,
     `*${partial ? "Total parcial" : "Total"}: ${formatARS(order.total)}*`,
     partial ? `(Los productos "a consultar" se suman cuando te confirmemos el precio.)` : null,
     ``,
     `Nombre: ${order.customerName}`,
-    order.delivery === "envio" ? `Dirección: ${order.address}` : null,
+    order.delivery === "envio" ? `Dirección: ${order.address}${order.locality ? `, ${order.locality}` : ""}` : null,
+    order.delivery === "envio" && order.zoneName ? `Zona: ${order.zoneName}` : null,
+    order.delivery === "envio" && deliveryPromise(order) ? `Entrega: ${deliveryPromise(order)}` : null,
+    order.delivery === "envio" && order.zoneId && !order.deliveryDate ? `Entrega: a coordinar con vos` : null,
     `Pago: ${PAYMENT_LABEL[order.paymentMethod]}`,
     order.notes ? `Notas: ${order.notes}` : null,
   ];
@@ -236,7 +238,20 @@ export function prepareOrder(
   if ("error" in result) return result;
 
   const subtotal = sumLines(result.items);
-  const shipping = deliveryCost(settings, input.delivery, subtotal);
+  // Con zonas: el costo y la fecha salen de la zona y la localidad que eligió el cliente.
+  let shipping = 0;
+  let zoneFields = {};
+  if (input.delivery === "envio") {
+    const delivery = resolveDelivery(
+      settings,
+      { zoneId: input.zoneId, locality: input.locality, deliveryDate: input.deliveryDate ?? null },
+      subtotal,
+      now,
+    );
+    if ("error" in delivery) return delivery;
+    shipping = delivery.cost;
+    zoneFields = delivery.fields;
+  }
 
   return {
     draft: {
@@ -246,6 +261,7 @@ export function prepareOrder(
       address: address.slice(0, 200),
       notes: input.notes.trim().slice(0, 500),
       paymentMethod: input.paymentMethod,
+      ...zoneFields,
       source: "catalogo",
       status: "nuevo",
       paid: false,
@@ -317,7 +333,22 @@ export function prepareParticularOrder(
   }
 
   const subtotal = sumLines(items);
-  const shipping = input.delivery === "retiro" ? 0 : (input.deliveryCost ?? deliveryCost(settings, input.delivery, subtotal));
+  // Si el dueño eligió zona y localidad, el pedido entra en el reparto de esa zona (y el envío sale de ahí, salvo que lo cambie a mano).
+  let zoneFields = {};
+  let zoneCost: number | null = null;
+  if (input.delivery === "envio" && zonesEnabled(settings) && input.zoneId) {
+    const delivery = resolveDelivery(
+      settings,
+      { zoneId: input.zoneId, locality: input.locality, deliveryDate: input.deliveryDate ?? null },
+      subtotal,
+      Date.now(),
+      true,
+    );
+    if ("error" in delivery) return delivery;
+    zoneFields = delivery.fields;
+    zoneCost = delivery.cost;
+  }
+  const shipping = input.delivery === "retiro" ? 0 : (input.deliveryCost ?? zoneCost ?? deliveryCost(settings, input.delivery, subtotal));
   if (!isPrice(shipping)) return { error: "El envío tiene que ser un monto en pesos." };
   if (!isPrice(subtotal + shipping)) return { error: "El total es demasiado alto." };
 
@@ -329,6 +360,7 @@ export function prepareParticularOrder(
       address: address.slice(0, 200),
       notes: input.notes.trim().slice(0, 500),
       paymentMethod: input.paymentMethod,
+      ...zoneFields,
       source: "particular",
       status: "nuevo",
       paid: false,

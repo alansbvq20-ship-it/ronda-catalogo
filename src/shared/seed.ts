@@ -1,4 +1,4 @@
-import type { Category, Product, Settings } from "./types";
+import type { Category, DeliveryZone, Product, Settings } from "./types";
 
 // Datos de ejemplo. Se usan en MODO DEMO (sin Firebase configurado) y desde
 // el panel podés cargarlos en Firebase con un botón (Ajustes > Cargar datos de ejemplo).
@@ -160,6 +160,30 @@ export const seedProducts: Product[] = (
 ] as (Omit<Product, "id" | "active" | "subtitle" | "variantLabel" | "variants"> & { subtitle?: string })[]
 ).map((p) => ({ subtitle: "", variantLabel: "", variants: [], ...p, id: p.slug, active: true }));
 
+/** Zonas con las que arranca la tienda (se pueden cambiar todas desde Tienda > Zonas de reparto). */
+export const seedZones: DeliveryZone[] = [
+  {
+    id: "zona-sur",
+    name: "Zona Sur",
+    localities: ["Quilmes", "Bernal", "Quilmes Oeste", "Ezpeleta", "Berazategui", "Wilde"],
+    days: [1, 4], // lunes y jueves
+    cost: 0,
+    freeFrom: 0,
+    hours: "de 14 a 20 h",
+    active: true,
+  },
+  {
+    id: "capital-federal",
+    name: "Capital Federal",
+    localities: ["Capital Federal"],
+    days: [3], // miércoles
+    cost: 6500, // a definir: cambialo en Tienda > Zonas de reparto
+    freeFrom: 0,
+    hours: "de 14 a 20 h",
+    active: true,
+  },
+];
+
 export const seedSettings: Settings = {
   storeName: "Ronda",
   storeOpen: true,
@@ -170,6 +194,10 @@ export const seedSettings: Settings = {
   deliveryCost: 6500,
   freeDeliveryFrom: 60000,
   pickupInfo: "Retiro sin cargo en Quilmes. Coordinamos día y horario por WhatsApp.",
+  deliveryZones: seedZones,
+  orderCutoffHour: 20,
+  otherLocalityMode: "coordinar",
+  otherLocalityCost: 0,
   defaultLocality: "Quilmes, Buenos Aires",
   announcement: "Envío gratis desde $60.000 · Pedí por WhatsApp",
   heroTitle: "Todo para tu ronda de mate",

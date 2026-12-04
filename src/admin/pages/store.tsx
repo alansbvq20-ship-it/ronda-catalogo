@@ -14,6 +14,7 @@ import type { Settings } from "../../shared/types";
 import { useNow, useStoreStatus } from "../../shared/use-store-status";
 import { useAdminData } from "../orders-context";
 import { Card, PageTitle } from "../ui";
+import { ZonesEditor } from "../zones-editor";
 
 type Msg = { ok: boolean; text: string };
 type DraftPause = { start: string; end: string }; // en el formato del campo: "2026-12-05T18:00" (hora de Argentina)
@@ -82,6 +83,13 @@ export function StorePage() {
         key={JSON.stringify(settings.pauses)}
         settings={settings}
         now={now}
+        onMessage={setMsg}
+        onSaved={reloadSettings}
+      />
+
+      <ZonesEditor
+        key={JSON.stringify([settings.deliveryZones, settings.orderCutoffHour, settings.otherLocalityMode, settings.otherLocalityCost])}
+        settings={settings}
         onMessage={setMsg}
         onSaved={reloadSettings}
       />

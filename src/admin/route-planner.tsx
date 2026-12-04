@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { isPendingDelivery, MAX_ROUTE_STOPS, routeUrl } from "../shared/order-logic";
+import { orderAddress } from "../shared/delivery";
 import type { Order } from "../shared/types";
 import { Card } from "./ui";
 
@@ -21,12 +22,13 @@ export function RoutePlanner({ orders, defaultLocality }: { orders: Order[]; def
   );
 }
 
-function RouteList({ pending, defaultLocality }: { pending: Order[]; defaultLocality: string }) {
+/** La lista reordenable de paradas + el botón de Google Maps. También la usa cada grupo de la vista Repartos. */
+export function RouteList({ pending, defaultLocality, title = "Entregas del día" }: { pending: Order[]; defaultLocality: string; title?: string }) {
   // El orden y lo que se saca es solo de esta pantalla: no cambia ningún pedido.
   const [ids, setIds] = useState(() => [...pending].sort((a, b) => a.number - b.number).map((o) => o.id));
   const byId = new Map(pending.map((o) => [o.id, o]));
   const stops = ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
-  const route = routeUrl(stops.map((o) => o.address), defaultLocality);
+  const route = routeUrl(stops.map((o) => orderAddress(o)), defaultLocality);
 
   const move = (index: number, dir: -1 | 1) =>
     setIds((all) => {
@@ -48,7 +50,7 @@ function RouteList({ pending, defaultLocality }: { pending: Order[]; defaultLoca
   return (
     <Card className="mt-2 grid gap-3">
       <div>
-        <h2 className="font-display text-2xl font-semibold text-oro">Entregas del día</h2>
+        <h2 className="font-display text-2xl font-semibold text-oro">{title}</h2>
         <p className="text-sm text-crema/70">
           Sacá las que no vayan o cambiá el orden con las flechas. Google Maps arma el recorrido en este orden, saliendo de donde estés.
         </p>
@@ -67,7 +69,7 @@ function RouteList({ pending, defaultLocality }: { pending: Order[]; defaultLoca
                   <p className="font-semibold">
                     #{o.number} · {o.customerName}
                   </p>
-                  <p className="break-words text-crema/75">{o.address}</p>
+                  <p className="break-words text-crema/75">{orderAddress(o)}</p>
                   {outOfRoute && <p className="text-xs font-medium text-calabaza-400">Queda afuera de este recorrido</p>}
                 </div>
                 <div className="flex">

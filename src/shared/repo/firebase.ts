@@ -395,10 +395,24 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
       return ref.id;
     },
 
+    async getProductImages(productId) {
+      const snap = await getDoc(doc(db, "productImages", productId));
+      const images = snap.exists() ? snap.data().images : [];
+      return Array.isArray(images) ? images.filter((i): i is string => typeof i === "string") : [];
+    },
+
+    async saveProductImages(productId, images) {
+      const ref = doc(db, "productImages", productId);
+      await (images.length ? setDoc(ref, { images, updatedAt: serverTimestamp() }) : deleteDoc(ref)).catch((e) => {
+        throw friendly(e);
+      });
+    },
+
     async deleteProduct(id) {
       await deleteDoc(doc(productsCol, id)).catch((e) => {
         throw friendly(e);
       });
+      await deleteDoc(doc(db, "productImages", id)).catch(() => {}); // si no había fotos extra, no pasa nada
     },
 
     async saveCategory(category: Category) {

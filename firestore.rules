@@ -7,7 +7,7 @@ rules_version = '2';
 // importante de la seguridad del proyecto.
 //
 // Resumen:
-//   - Cualquiera puede ver el catálogo (productos activos, categorías, configuración).
+//   - Cualquiera puede ver el catálogo (productos activos, categorías, configuración y fotos extra de los productos).
 //   - Cualquiera puede CREAR un pedido de catálogo, con validaciones (no puede leer ni tocar otros).
 //     Los productos pueden tener precio null ("a consultar"): el pedido igual vale, con total parcial.
 //   - Los pedidos "particular" (cargados a mano) solo los crea el admin.
@@ -75,6 +75,25 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
       // Un visitante solo puede actualizar un producto para reservar stock (ver isStockReservation).
       allow update: if isAdmin() || isStockReservation(id, resource.data, request.resource.data);
+    }
+
+    // Fotos extra de un producto (la 2ª a la 5ª). La principal está en el propio producto.
+    // La tienda las lee solo al abrir la ficha; escribe solo el admin.
+    match /productImages/{id} {
+      allow read: if true;
+      allow write: if isAdmin() && (request.method == 'delete' || validProductImages(request.resource.data));
+    }
+
+    // Entre 1 y 4 fotos extra y todas son data URL de imagen (así no se cuela otro tipo de dato).
+    // Las reglas no tienen bucles: se revisan las 4 posiciones posibles.
+    function isImageAt(fotos, i) {
+      return fotos.size() <= i || (fotos[i] is string && fotos[i].matches('data:image/.*'));
+    }
+
+    function validProductImages(d) {
+      return d.keys().hasOnly(['images', 'updatedAt'])
+        && d.images is list && d.images.size() >= 1 && d.images.size() <= 4
+        && isImageAt(d.images, 0) && isImageAt(d.images, 1) && isImageAt(d.images, 2) && isImageAt(d.images, 3);
     }
 
     // ---------- Reserva de stock ----------

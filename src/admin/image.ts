@@ -9,8 +9,11 @@ type Options = {
   background?: string; // fondo para PNG con transparencia (null = conservar transparencia)
 };
 
-/** Foto de producto: cuadrada, hasta 900 px, menos de 250 KB. */
-export const PRODUCT_IMAGE: Options = { width: 900, height: 900, maxBytes: 250 * 1024, background: "#ffffff" };
+/**
+ * Foto de producto: cuadrada, hasta 900 px, menos de 150 KB. Un producto puede tener hasta 5 fotos y las
+ * 4 extra van juntas en un solo documento de Firestore (límite 1 MB), por eso cada una es liviana.
+ */
+export const PRODUCT_IMAGE: Options = { width: 900, height: 900, maxBytes: 150 * 1024, background: "#ffffff" };
 /** Portada de la tienda: apaisada 16:9, hasta 1600 px, menos de 400 KB. */
 export const HERO_IMAGE: Options = { width: 1600, height: 900, maxBytes: 400 * 1024, background: "#000000" };
 /** Logo: cuadrado chico, conserva transparencia (PNG/WebP). */

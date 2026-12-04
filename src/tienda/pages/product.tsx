@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { formatARS, formatPrice } from "../../shared/format";
-import { ProductImage } from "../../shared/product-image";
+import { Gallery } from "../gallery";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
 import { ProductRow, Stepper } from "../product-card";
@@ -40,9 +40,7 @@ export function ProductPage() {
       </nav>
 
       <div className="mt-3 grid gap-8 md:grid-cols-2 md:gap-12">
-        <div className="animate-fade-up min-w-0 border border-oro/25">
-          <ProductImage name={product.name} category={product.category} image={product.image} className="aspect-square w-full" />
-        </div>
+        <Gallery key={product.id} product={product} />
 
         <div className="flex min-w-0 flex-col gap-4 md:pt-4">
           {category && <p className="text-xs font-medium uppercase tracking-[0.2em] text-oro">{category.name}</p>}

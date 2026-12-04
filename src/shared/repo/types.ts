@@ -33,6 +33,11 @@ export interface Repo {
   listProducts(options?: { all?: boolean }): Promise<Product[]>;
   getProductsByIds(ids: string[]): Promise<Product[]>;
   /**
+   * Fotos EXTRA de un producto (de la 2ª en adelante; la principal está en `Product.image`).
+   * Viven aparte (productImages/{id}) para no pasar el límite de 1 MB por documento. La tienda las lee solo al abrir la ficha.
+   */
+  getProductImages(productId: string): Promise<string[]>;
+  /**
    * Lo mismo, pero EN VIVO: avisa cada vez que algo cambia (stock, precios, productos ocultos, tienda pausada…).
    * Devuelven la función para dejar de escuchar. `watchProducts` trae solo los productos activos.
    */
@@ -76,6 +81,8 @@ export interface Repo {
 
   // ---------- Panel: productos, categorías y ajustes ----------
   saveProduct(input: ProductInput, id?: string): Promise<string>;
+  /** Guarda las fotos extra del producto (hasta 4). Una lista vacía borra el documento. */
+  saveProductImages(productId: string, images: string[]): Promise<void>;
   deleteProduct(id: string): Promise<void>;
   saveCategory(category: Category): Promise<void>;
   deleteCategory(slug: string): Promise<void>;

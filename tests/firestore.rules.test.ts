@@ -11,7 +11,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, collection, query, where, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, type Firestore } from "firebase/firestore";
+import { doc, getDoc, getDocs, collection, query, where, deleteDoc, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, type Firestore } from "firebase/firestore";
 
 let env: RulesTestEnvironment;
 
@@ -103,6 +103,21 @@ describe("catálogo", () => {
     await assertFails(setDoc(doc(visitor(), "products/combo2"), combo));
     // el público lo ve igual que a cualquier producto activo
     await assertSucceeds(getDoc(doc(visitor(), "products/combo")));
+  });
+  it("las fotos extra del producto: las ve cualquiera, las escribe solo el admin (1 a 4 imágenes)", async () => {
+    const foto = "data:image/webp;base64,AAAA";
+    await assertSucceeds(setDoc(doc(admin(), "productImages/visible"), { images: [foto, foto, foto, foto] }));
+    await assertSucceeds(getDoc(doc(visitor(), "productImages/visible")));
+    await assertFails(setDoc(doc(visitor(), "productImages/otro"), { images: [foto] }));
+    await assertFails(setDoc(doc(stranger(), "productImages/otro"), { images: [foto] }));
+    await assertFails(deleteDoc(doc(visitor(), "productImages/visible")));
+    // el admin: ni vacío, ni más de 4, ni algo que no sea una imagen, ni campos de más
+    await assertFails(setDoc(doc(admin(), "productImages/x"), { images: [] }));
+    await assertFails(setDoc(doc(admin(), "productImages/x"), { images: [foto, foto, foto, foto, foto] }));
+    await assertFails(setDoc(doc(admin(), "productImages/x"), { images: ["hola"] }));
+    await assertFails(setDoc(doc(admin(), "productImages/x"), { images: [foto, 5] }));
+    await assertFails(setDoc(doc(admin(), "productImages/x"), { images: [foto], extra: true }));
+    await assertSucceeds(deleteDoc(doc(admin(), "productImages/visible")));
   });
   it("nadie se puede hacer admin solo", async () => {
     await assertFails(setDoc(doc(stranger(), "admins/x@gmail.com"), {}));

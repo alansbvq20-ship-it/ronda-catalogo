@@ -14,7 +14,7 @@ reserva de stock, celular con +54 9, "Cómo llegar" y ruta del día, imagen para
 
 ---
 
-## [ ] Paso 1 · Cargar productos desde el celular, rápido
+## [x] Paso 1 · Cargar productos desde el celular, rápido
 
 En el panel, que crear un producto desde el teléfono sea lo más rápido posible:
 - Botón para **sacar la foto con la cámara** directamente (input con capture) o elegirla de la galería.
@@ -34,14 +34,37 @@ precio opcional (si no, usa el del producto), stock propio y foto opcional.
 - Stock y reserva por variante (respetando cómo funciona hoy la reserva al enviar el pedido).
 - Actualizá order-logic, reglas y pruebas. Mostrame el plan antes de tocar código.
 
-## [ ] Paso 3 · Zonas de envío
+## [ ] Paso 3 · Zonas de envío y días de reparto
 
-Reemplazá el costo de envío único por zonas:
-- En el panel: lista de zonas (nombre, costo, "gratis desde" opcional, activa), más "Otra localidad" con costo fijo o "a coordinar".
-  Arrancar con Quilmes, Bernal, Quilmes Oeste y Ezpeleta en $0, y "Otra localidad" a coordinar.
-- Tienda: con Envío a domicilio, selector de LOCALIDAD; el envío y el total se actualizan al instante.
-- El pedido guarda la zona y el WhatsApp la muestra; "Cómo llegar" y la ruta del día usan la localidad.
-- Reglas: el deliveryCost del pedido tiene que coincidir con la zona. Pruebas.
+Quiero organizar los envíos por ZONAS con su DÍA de reparto (por ejemplo: lunes y jueves Zona Sur, miércoles Capital Federal),
+en vez de repartir todos los días a todos lados. Mostrame el plan antes de tocar código.
+
+Panel (pestaña Tienda, sección "Zonas de reparto"):
+- Lista de zonas. Cada una con: nombre (ej. "Zona Sur"), localidades que incluye (ej. Quilmes, Bernal, Ezpeleta,
+  Quilmes Oeste, Berazategui, Wilde), días de reparto (uno o varios días de la semana), costo de envío (0 = gratis),
+  "gratis desde" opcional, horario aproximado (ej. "de 14 a 20 h") y activa sí/no.
+- Hora límite de pedidos para el reparto (ej. pedidos hasta las 20 h del día anterior).
+- "Otra localidad": costo fijo o "a coordinar por WhatsApp", sin día fijo.
+- Arrancar con: Zona Sur (Quilmes, Bernal, Quilmes Oeste, Ezpeleta, Berazategui, Wilde) lunes y jueves, gratis;
+  Capital Federal miércoles, con costo a definir; Otra localidad a coordinar.
+
+Tienda (en "Mi pedido", con Envío a domicilio):
+- El cliente elige su LOCALIDAD (agrupadas por zona) y ve: costo de envío y "Te lo llevamos el jueves 11/12, de 14 a 20 h"
+  (la próxima fecha de reparto de su zona, respetando la hora límite y los feriados/pausas de la tienda).
+- Si hay varios días posibles, que pueda elegir entre las próximas 2 o 3 fechas.
+- El envío y el total se actualizan al instante. El pedido guarda zona, localidad y fecha de entrega; el WhatsApp las muestra.
+
+Panel, pestaña Pedidos, nueva vista "REPARTOS":
+- Pedidos con envío agrupados por FECHA DE ENTREGA y ZONA (ej. "Hoy · Zona Sur · 6 pedidos", "Miércoles · Capital · 3 pedidos"),
+  con total a cobrar de cada grupo.
+- En cada grupo: botón "Ruta de este reparto" (Google Maps con todas las paradas del grupo, reordenables; hasta 10)
+  y lista para tildar entregados a medida que se reparte.
+- Poder mover un pedido a otra fecha de reparto (por ejemplo si el cliente no estaba), avisándole por WhatsApp.
+- Los pedidos de retiro y los "a coordinar" van en su propio grupo.
+
+Reglas y lógica:
+- El deliveryCost del pedido tiene que coincidir con la zona (validarlo en firestore.rules) y la fecha tiene que ser un día
+  de reparto válido de esa zona. Pruebas de lógica (cálculo de próximas fechas con hora límite, Argentina) y de reglas.
 
 ## [ ] Paso 4 · Ofertas y descuentos
 

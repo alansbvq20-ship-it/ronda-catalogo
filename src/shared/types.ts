@@ -20,6 +20,9 @@ export type Product = {
   active: boolean; // false = oculto en el catálogo
 };
 
+/** Fotos por producto: la 1ª (principal) va en el producto; las otras, en productImages/{id}. */
+export const MAX_PRODUCT_PHOTOS = 5;
+
 /** Una pausa programada: la tienda se pausa sola en `start` y se reabre sola en `end` (fechas ISO). */
 export type StorePause = { start: string; end: string };
 

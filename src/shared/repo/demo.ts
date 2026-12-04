@@ -19,6 +19,7 @@ type Db = {
   products: Product[];
   orders: Order[];
   nextNumber: number;
+  productImages?: Record<string, string[]>; // fotos extra por producto (en Firestore: productImages/{id})
 };
 
 function fresh(): Db {
@@ -246,9 +247,20 @@ export function createDemoRepo(): Repo {
       save(db);
       return productId;
     },
+    async getProductImages(productId) {
+      return load().productImages?.[productId] ?? [];
+    },
+    async saveProductImages(productId, images) {
+      const db = load();
+      db.productImages = { ...db.productImages };
+      if (images.length) db.productImages[productId] = images;
+      else delete db.productImages[productId];
+      save(db);
+    },
     async deleteProduct(id) {
       const db = load();
       db.products = db.products.filter((p) => p.id !== id);
+      if (db.productImages) delete db.productImages[id];
       save(db);
     },
     async saveCategory(category) {

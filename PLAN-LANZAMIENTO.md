@@ -102,7 +102,7 @@ y registra: vista de producto, agregar al pedido y pedido enviado (con el total)
 - En el panel (Tienda), botón "Borrar productos de ejemplo" (con confirmación) y "Borrar pedidos de prueba".
 - Revisá textos: que no quede nada de "demo", "ejemplo" ni datos inventados en la tienda.
 
-## [ ] Paso 10 · Revisión final y publicación
+## [x] Paso 10 · Revisión final y publicación
 
 - npm run build, npm test y pruebas de reglas.
 - Revisá en 375 px de ancho cada página de la tienda y del panel: sin scroll lateral, todo legible, botones cómodos.

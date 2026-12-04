@@ -104,7 +104,7 @@ export function ProductsPage() {
       ) : (
         <div className="grid gap-4">
           {groups.map((g) => (
-            <section key={g.key} aria-label={g.name}>
+            <section key={g.key} aria-label={g.name} className="min-w-0">
               <h2 className="mb-1 flex items-baseline justify-between border-b border-oro/30 pb-1 font-display text-2xl font-semibold text-oro">
                 {g.name}
                 <span className="font-sans text-xs font-normal text-crema/70">
@@ -129,7 +129,7 @@ export function ProductsPage() {
                             {[!p.active && "oculto", p.featured && "destacado", p.variants.length > 0 && `${p.variants.length} ${p.variantLabel ? p.variantLabel.toLowerCase() : "variantes"}`].filter(Boolean).join(" · ")}
                           </p>
                         </div>
-                        <div className="text-right">
+                        <div className="shrink-0 text-right">
                           <p className={`font-semibold tabular-nums ${priceFrom(p).price === null ? "text-calabaza-400" : ""}`}>
                             {priceFrom(p).varies && <span className="mr-1 text-[11px] font-normal text-crema/70">desde</span>}
                             {formatPrice(priceFrom(p).price)}

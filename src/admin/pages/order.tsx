@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
 import { directionsUrl, formatArPhone, hasPriceToConfirm, lineTotal, normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
 import { deliveryPromise, orderAddress } from "../../shared/delivery";
+import { discountLabel } from "../../shared/offers";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import { itemLabel } from "../../shared/variants";
@@ -224,6 +225,12 @@ export function OrderPage() {
             <dt>Productos</dt>
             <dd className="tabular-nums">{formatARS(order.subtotal)}</dd>
           </div>
+          {Boolean(order.discount) && (
+            <div className="flex justify-between gap-3 text-calabaza-400">
+              <dt>{discountLabel(order.paymentMethod, order.discountPercent ?? 0)}</dt>
+              <dd className="shrink-0 tabular-nums">-{formatARS(order.discount ?? 0)}</dd>
+            </div>
+          )}
           {order.delivery === "envio" && (
             <div className="flex justify-between">
               <dt>Envío</dt>

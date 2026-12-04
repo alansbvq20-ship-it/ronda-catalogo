@@ -30,6 +30,7 @@ import { formatPrice } from "./format";
 import { seedProducts, seedSettings } from "./seed";
 import type { Order, Product } from "./types";
 import { adjustStock, isSoldOut, priceFrom, totalStock, unitPriceOf } from "./variants";
+import { discountAmount, discountPercentFor, offerOf } from "./offers";
 
 // Sin zonas (envío fijo de Ajustes): así funcionaba la tienda antes de las zonas de reparto.
 const settings = { ...seedSettings, deliveryZones: [], deliveryCost: 6500, freeDeliveryFrom: 60000 };
@@ -585,5 +586,73 @@ describe("variantes", () => {
     if ("error" in r) throw new Error(r.error);
     expect(r.stock).toBe((mate.stock ?? 0) - 3);
     expect(adjustStock({ ...mate, stock: null }, [{ variantId: "", delta: 99 }])).toMatchObject({ changed: false });
+  });
+});
+
+// ---------- Ofertas y descuentos ----------
+
+describe("ofertas", () => {
+  it("con precio anterior más alto hay oferta, con su porcentaje redondeado", () => {
+    expect(offerOf({ oldPrice: 40000 }, 30000)).toEqual({ oldPrice: 40000, percent: 25 });
+    expect(offerOf({ oldPrice: 30000 }, 20000)).toEqual({ oldPrice: 30000, percent: 33 });
+    expect(offerOf({ oldPrice: 10001 }, 10000)).toEqual({ oldPrice: 10001, percent: 1 }); // nunca "0%"
+  });
+  it("sin precio anterior, igual o más bajo que el precio, o precio a consultar: no hay oferta", () => {
+    expect(offerOf({ oldPrice: null }, 30000)).toBeNull();
+    expect(offerOf({ oldPrice: 30000 }, 30000)).toBeNull();
+    expect(offerOf({ oldPrice: 20000 }, 30000)).toBeNull();
+    expect(offerOf({ oldPrice: 40000 }, null)).toBeNull();
+  });
+});
+
+describe("descuento por forma de pago", () => {
+  const conDescuento = { ...settings, cashDiscount: 10, transferDiscount: 5 };
+  const pedido = (paymentMethod: "efectivo" | "transferencia" | "mercadopago", cfg = conDescuento) => {
+    const r = prepareOrder({ ...base, delivery: "retiro", paymentMethod, cart: [{ productId: mate.id, quantity: 1 }] }, seedProducts, cfg);
+    if ("error" in r) throw new Error(r.error);
+    return r.draft;
+  };
+
+  it("el descuento depende de cómo paga y se redondea para abajo", () => {
+    expect(discountPercentFor(conDescuento, "efectivo")).toBe(10);
+    expect(discountPercentFor(conDescuento, "transferencia")).toBe(5);
+    expect(discountPercentFor(conDescuento, "mercadopago")).toBe(0);
+    expect(discountAmount(45000, 10)).toBe(4500);
+    expect(discountAmount(7900, 5)).toBe(395);
+    expect(discountAmount(999, 10)).toBe(99); // 99,9 -> 99
+  });
+
+  it("el pedido guarda el descuento y el total cierra: subtotal - descuento + envío", () => {
+    const efectivo = pedido("efectivo");
+    expect(efectivo).toMatchObject({ subtotal: 45000, discount: 4500, discountPercent: 10, deliveryCost: 0, total: 40500 });
+    const transf = pedido("transferencia");
+    expect(transf).toMatchObject({ discount: 2250, total: 42750 });
+    expect(pedido("mercadopago")).toMatchObject({ discount: 0, total: 45000 });
+  });
+
+  it("el descuento no toca el envío", () => {
+    const r = prepareOrder({ ...base, paymentMethod: "efectivo", cart: [{ productId: yerba.id, quantity: 1 }] }, seedProducts, conDescuento);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.draft.total).toBe(7900 - 790 + 6500);
+  });
+
+  it("el WhatsApp muestra el descuento", () => {
+    const d = pedido("efectivo");
+    const text = whatsappOrderText({ ...d, id: "1", number: 1001, createdAt: "", updatedAt: "" } as Order, conDescuento);
+    expect(text).toContain("Descuento por pago en efectivo (10%): -$");
+  });
+
+  it("al editar precios, el descuento se recalcula con el mismo porcentaje", () => {
+    const d = pedido("efectivo");
+    const r = repriceOrder({ items: d.items, delivery: d.delivery, discountPercent: d.discountPercent }, [50000], 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(r).toMatchObject({ subtotal: 50000, discount: 5000, total: 45000 });
+  });
+
+  it("sin descuento configurado (o pedidos viejos) todo queda como antes", () => {
+    expect(pedido("efectivo", settings)).toMatchObject({ discount: 0, total: 45000 });
+    const viejo = repriceOrder({ items: [{ productId: "a", name: "A", category: "c", unitPrice: 1000, quantity: 1 }], delivery: "retiro" }, [2000], 0);
+    if ("error" in viejo) throw new Error(viejo.error);
+    expect(viejo).toMatchObject({ discount: 0, total: 2000 });
   });
 });

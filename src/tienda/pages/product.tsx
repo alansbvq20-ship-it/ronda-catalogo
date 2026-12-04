@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { formatARS, formatPrice } from "../../shared/format";
+import { formatARS } from "../../shared/format";
 import { lineKey } from "../../shared/types";
 import { findVariant, hasVariants, isSoldOut, priceFrom, stockOf, totalStock, unitPriceOf } from "../../shared/variants";
 import { Gallery } from "../gallery";
+import { OfferPrice } from "../offer-price";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
 import { ProductRow, Stepper } from "../product-card";
@@ -61,7 +62,7 @@ export function ProductPage() {
           {product.subtitle && <p className="-mt-2 text-lg text-crema/75">{product.subtitle}</p>}
           <p className="text-2xl font-medium text-oro">
             {price.varies && <span className="mr-2 text-xs uppercase tracking-[0.15em] text-crema/70">Desde</span>}
-            {formatPrice(price.price)}
+            <OfferPrice product={product} price={price.price} />
           </p>
           <div className="h-px bg-oro/30" />
           {product.description && <p className="text-base leading-relaxed text-crema/80 sm:text-lg">{product.description}</p>}

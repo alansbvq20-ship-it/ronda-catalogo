@@ -14,6 +14,7 @@ import {
 import type { NewOrderInput, OrderDraft } from "./repo/types";
 import { storeStatus } from "./store-hours";
 import { deliveryPromise, resolveDelivery, shippingText, zonesEnabled } from "./delivery";
+import { discountAmount, discountLabel, discountPercentFor } from "./offers";
 import { adjustStock, findVariant, hasVariants, itemLabel, stockLinesByProduct, unitPriceOf, type StockLine } from "./variants";
 
 export { stockShortage } from "./variants";
@@ -94,6 +95,7 @@ export function whatsappOrderText(order: Order, settings: Settings) {
     ...order.items.map((i) => `• ${i.quantity} × ${itemLabel(i)} — ${i.unitPrice === null ? PRICE_ON_REQUEST : formatARS(lineTotal(i))}`),
     ``,
     `${partial ? "Subtotal parcial" : "Subtotal"}: ${formatARS(order.subtotal)}`,
+    order.discount ? `${discountLabel(order.paymentMethod, order.discountPercent ?? 0)}: -${formatARS(order.discount)}` : null,
     order.delivery === "envio" ? `Envío: ${shippingText(order, settings)}` : `Retiro en el local`,
     `*${partial ? "Total parcial" : "Total"}: ${formatARS(order.total)}*`,
     partial ? `(Los productos "a consultar" se suman cuando te confirmemos el precio.)` : null,
@@ -253,6 +255,10 @@ export function prepareOrder(
     zoneFields = delivery.fields;
   }
 
+  // Descuento por forma de pago (efectivo / transferencia), sobre los productos y sin tocar el envío
+  const discountPercent = discountPercentFor(settings, input.paymentMethod);
+  const discount = discountAmount(subtotal, discountPercent);
+
   return {
     draft: {
       customerName: customerName.slice(0, 80),
@@ -267,8 +273,10 @@ export function prepareOrder(
       paid: false,
       paidAt: null,
       subtotal,
+      discount,
+      discountPercent,
       deliveryCost: shipping,
-      total: subtotal + shipping,
+      total: subtotal - discount + shipping,
       stockApplied: true, // el repo descuenta el stock en la misma transacción que crea el pedido
       items: result.items,
     },
@@ -380,11 +388,11 @@ export function prepareParticularOrder(
  * El ajuste del stock por cambio de cantidades lo hace el repo con stockDeltas().
  */
 export function repriceOrder(
-  order: Pick<Order, "items" | "delivery">,
+  order: Pick<Order, "items" | "delivery" | "discountPercent">,
   unitPrices: (number | null)[],
   shipping: number,
   quantities?: number[],
-): { items: OrderItem[]; subtotal: number; deliveryCost: number; total: number } | { error: string } {
+): { items: OrderItem[]; subtotal: number; discount: number; deliveryCost: number; total: number } | { error: string } {
   if (unitPrices.length !== order.items.length) return { error: "Falta el precio de algún producto." };
   if (!unitPrices.every((p) => p === null || isPrice(p))) return { error: "Los precios tienen que ser montos en pesos, sin centavos." };
   const shippingFinal = order.delivery === "envio" ? shipping : 0;
@@ -395,8 +403,10 @@ export function repriceOrder(
   }
   const items = order.items.map((item, n) => ({ ...item, unitPrice: unitPrices[n], quantity: quantities ? quantities[n] : item.quantity }));
   const subtotal = sumLines(items);
+  // El descuento por forma de pago se vuelve a calcular con el mismo % sobre los nuevos precios.
+  const discount = discountAmount(subtotal, order.discountPercent ?? 0);
   if (!isPrice(subtotal + shippingFinal)) return { error: "El total es demasiado alto." };
-  return { items, subtotal, deliveryCost: shippingFinal, total: subtotal + shippingFinal };
+  return { items, subtotal, discount, deliveryCost: shippingFinal, total: subtotal - discount + shippingFinal };
 }
 
 export const NUDGE_AFTER_HOURS = 2;

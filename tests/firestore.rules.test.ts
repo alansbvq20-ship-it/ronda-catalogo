@@ -631,3 +631,31 @@ describe("envío por zonas", () => {
     await assertFails(updateDoc(doc(admin(), "settings/store"), { deliveryZones: [...zones, ...zones, ...zones] }));
   });
 });
+
+describe("descuento por forma de pago", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(fs(ctx), "settings/store"), { storeOpen: true, storeName: "Ronda", cashDiscount: 10, transferDiscount: 5 });
+    });
+  });
+
+  // subtotal 1000: efectivo -> 100, transferencia -> 50
+  it("un pedido con el descuento exacto entra, y el total tiene que cerrar", async () => {
+    await assertSucceeds(placeOrder(visitor(), { paymentMethod: "efectivo", discount: 100, discountPercent: 10, total: 900 }));
+    await assertSucceeds(placeOrder(visitor(), { paymentMethod: "transferencia", discount: 50, discountPercent: 5, total: 950 }));
+    await assertSucceeds(placeOrder(visitor(), { paymentMethod: "mercadopago", discount: 0, discountPercent: 0, total: 1000 }));
+  });
+
+  it("no se puede inventar un descuento más grande, ni de otra forma de pago, ni con el total mal sumado", async () => {
+    await assertFails(placeOrder(visitor(), { paymentMethod: "efectivo", discount: 500, discountPercent: 10, total: 500 }));
+    await assertFails(placeOrder(visitor(), { paymentMethod: "efectivo", discount: 100, discountPercent: 50, total: 900 }));
+    await assertFails(placeOrder(visitor(), { paymentMethod: "mercadopago", discount: 100, discountPercent: 0, total: 900 }));
+    await assertFails(placeOrder(visitor(), { paymentMethod: "efectivo", discount: 100, discountPercent: 10, total: 800 }));
+    await assertFails(placeOrder(visitor(), { paymentMethod: "efectivo", discount: 100, discountPercent: 10, total: 1000 }));
+    await assertFails(placeOrder(visitor(), { paymentMethod: "efectivo", total: 900 })); // total con descuento pero sin declararlo
+  });
+
+  it("una versión vieja de la tienda (sin descuento) puede pedir pagando el total completo", async () => {
+    await assertSucceeds(placeOrder(visitor(), { paymentMethod: "efectivo" }));
+  });
+});

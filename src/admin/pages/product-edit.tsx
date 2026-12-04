@@ -94,12 +94,16 @@ function ProductForm({
   async function save(form: FormData, loadAnother = false) {
     setError(null);
     const price = onRequest ? null : Number(form.get("price"));
+    const oldPriceText = String(form.get("oldPrice") ?? "").trim();
+    const oldPrice = oldPriceText === "" ? null : Number(oldPriceText);
     const stock = Number(form.get("stock"));
     const finalSlug = slugify(slug || name);
     if (name.trim().length < 2) return setError("Escribí el nombre del producto.");
     if (!finalSlug) return setError("El link del producto no puede quedar vacío.");
     if (!category) return setError("Creá una categoría primero (en Ajustes).");
     if (price !== null && (!Number.isInteger(price) || price < 0)) return setError("El precio tiene que ser un número entero, sin puntos ni centavos.");
+    if (oldPrice !== null && (!Number.isInteger(oldPrice) || oldPrice < 0)) return setError("El precio anterior tiene que ser un número entero.");
+    if (oldPrice !== null && price !== null && oldPrice <= price) return setError("El precio anterior tiene que ser más alto que el precio, si no no es una oferta. Dejalo vacío si no hay oferta.");
     if (trackStock && (!Number.isInteger(stock) || stock < 0)) return setError("El stock tiene que ser un número entero.");
     const names = variants.map((v) => v.name.trim().toLowerCase());
     if (variants.length > MAX_VARIANTS) return setError(`Hasta ${MAX_VARIANTS} variantes por producto.`);
@@ -123,6 +127,7 @@ function ProductForm({
           subtitle: String(form.get("subtitle") ?? "").trim().slice(0, 80),
           description: String(form.get("description") ?? "").trim(),
           price,
+          oldPrice,
           category,
           image: photos[0] ?? null,
           stock: trackStock && variants.length === 0 ? stock : null,
@@ -233,6 +238,21 @@ function ProductForm({
               </select>
             </label>
           </div>
+
+          <label className="grid gap-1 text-sm font-medium">
+            Precio anterior ($, opcional)
+            <input
+              name="oldPrice"
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+              defaultValue={base?.oldPrice ?? undefined}
+              placeholder="Ej.: 40000"
+              className={inputClass}
+            />
+            <span className="text-xs font-normal text-crema/70">Si es más alto que el precio, la tienda lo muestra tachado con la etiqueta "-X%" y el producto entra en Ofertas.</span>
+          </label>
 
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={onRequest} onChange={(e) => setOnRequest(e.target.checked)} className="mt-0.5 accent-oro" />

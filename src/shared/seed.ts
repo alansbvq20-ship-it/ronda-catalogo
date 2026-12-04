@@ -157,8 +157,8 @@ export const seedProducts: Product[] = (
     stock: 3,
     featured: true,
   },
-] as (Omit<Product, "id" | "active" | "subtitle" | "variantLabel" | "variants"> & { subtitle?: string })[]
-).map((p) => ({ subtitle: "", variantLabel: "", variants: [], ...p, id: p.slug, active: true }));
+] as (Omit<Product, "id" | "active" | "subtitle" | "variantLabel" | "variants" | "oldPrice"> & { subtitle?: string })[]
+).map((p) => ({ subtitle: "", variantLabel: "", variants: [], oldPrice: null, ...p, id: p.slug, active: true }));
 
 /** Zonas con las que arranca la tienda (se pueden cambiar todas desde Tienda > Zonas de reparto). */
 export const seedZones: DeliveryZone[] = [
@@ -194,6 +194,8 @@ export const seedSettings: Settings = {
   deliveryCost: 6500,
   freeDeliveryFrom: 60000,
   pickupInfo: "Retiro sin cargo en Quilmes. Coordinamos día y horario por WhatsApp.",
+  cashDiscount: 0,
+  transferDiscount: 0,
   deliveryZones: seedZones,
   orderCutoffHour: 20,
   otherLocalityMode: "coordinar",

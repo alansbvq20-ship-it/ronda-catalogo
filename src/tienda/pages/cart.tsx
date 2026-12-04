@@ -10,6 +10,7 @@ import { lineKey, PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMet
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
 import { Stepper } from "../product-card";
+import { discountAmount, discountLabel, discountPercentFor } from "../../shared/offers";
 import { activeZones, resolveDelivery, zonesEnabled, type DeliveryChoice } from "../../shared/delivery";
 import { DeliveryChooser, EMPTY_CHOICE } from "../delivery-chooser";
 
@@ -80,6 +81,8 @@ export function CartPage() {
   const byZones = zonesEnabled(settings);
   const resolved = delivery === "envio" && byZones ? resolveDelivery(settings, choice, subtotal) : null;
   // Con zonas el envío sale de la localidad elegida; sin zonas, del envío fijo de Ajustes.
+  const discountPercent = discountPercentFor(settings, payment);
+  const discount = discountAmount(subtotal, discountPercent);
   const shipping = delivery === "retiro" ? 0 : byZones ? (resolved && !("error" in resolved) ? resolved.cost : 0) : deliveryCost(settings, delivery, subtotal);
   const shippingLabel = shipping > 0 ? formatARS(shipping) : byZones ? (resolved && !("error" in resolved) ? (resolved.toCoordinate ? "A coordinar" : "Gratis") : "Elegí tu localidad") : settings.deliveryCost > 0 ? "Gratis" : "A coordinar";
   const chosenZone = activeZones(settings).find((z) => z.id === choice.zoneId);
@@ -229,6 +232,9 @@ export function CartPage() {
                   className={`min-h-11 border px-4 py-2.5 text-sm ${payment === m ? "border-oro bg-oro font-semibold text-noche" : "border-oro/60 text-crema"}`}
                 >
                   {PAYMENT_LABEL[m]}
+                  {discountPercentFor(settings, m) > 0 && (
+                    <span className={`ml-1.5 text-xs font-bold ${payment === m ? "text-noche" : "text-calabaza-400"}`}>-{discountPercentFor(settings, m)}%</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -241,6 +247,12 @@ export function CartPage() {
               <dt>{hasPriceToConfirm ? "Productos (parcial)" : "Productos"}</dt>
               <dd className="tabular-nums">{formatARS(subtotal)}</dd>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-calabaza-400">
+                <dt>{discountLabel(payment, discountPercent)}</dt>
+                <dd className="tabular-nums">-{formatARS(discount)}</dd>
+              </div>
+            )}
             {delivery === "envio" && (
               <div className="flex justify-between">
                 <dt>Envío</dt>
@@ -249,7 +261,7 @@ export function CartPage() {
             )}
             <div className="flex items-baseline justify-between pt-2 font-display text-3xl font-semibold text-oro">
               <dt>{hasPriceToConfirm ? "Total parcial" : "Total"}</dt>
-              <dd className="tabular-nums">{formatARS(subtotal + shipping)}</dd>
+              <dd className="tabular-nums">{formatARS(subtotal - discount + shipping)}</dd>
             </div>
             {hasPriceToConfirm && (
               <p className="text-sm text-oro">Hay productos con precio a consultar: te confirmamos el total final por WhatsApp.</p>

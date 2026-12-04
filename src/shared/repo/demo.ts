@@ -40,7 +40,7 @@ function load(): Db {
       const db = JSON.parse(raw) as Db;
       db.settings = { ...seedSettings, ...db.settings }; // completa campos nuevos
       db.orders = db.orders.map((o) => ({ ...o, source: o.source ?? "catalogo" })); // pedidos viejos
-      db.products = db.products.map((p) => ({ ...p, variantLabel: p.variantLabel ?? "", variants: normalizeVariants(p.variants) })); // productos viejos
+      db.products = db.products.map((p) => ({ ...p, oldPrice: p.oldPrice ?? null, variantLabel: p.variantLabel ?? "", variants: normalizeVariants(p.variants) })); // productos viejos
       return db;
     }
   } catch {

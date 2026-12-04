@@ -361,7 +361,7 @@ function ProductsTable({ rows, categories }: { rows: ProductRow[]; categories: C
     <Card>
       <h2 className="mb-1 font-display text-2xl font-semibold text-oro">Por producto</h2>
       <p className="mb-3 text-xs text-crema/70">
-        Productos de los pedidos cobrados en el período. El importe es de productos, sin envío. Tocá el título de una columna para ordenar.
+        Productos de los pedidos cobrados en el período. El importe es de productos, sin envío y antes de los descuentos por forma de pago. Tocá el título de una columna para ordenar.
       </p>
 
       <div className="mb-3 grid grid-cols-[1fr_auto] gap-2">

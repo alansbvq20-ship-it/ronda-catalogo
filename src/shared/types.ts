@@ -22,6 +22,7 @@ export type Product = {
   subtitle: string; // opcional, va debajo del nombre (ej. combos: "Malbec para compartir"); "" = sin subtítulo
   description: string;
   price: number | null; // en pesos, sin centavos; null = "a consultar" (se completa después en el pedido)
+  oldPrice: number | null; // "precio anterior" (tachado): si es mayor que el precio, el producto está en oferta
   category: string; // slug de la categoría
   image: string | null; // foto comprimida (data URL) o null = se dibuja una ilustración
   stock: number | null; // null = no controlo stock
@@ -63,6 +64,8 @@ export type Settings = {
   freeDeliveryFrom: number; // 0 = nunca
   pickupInfo: string; // "Retiro en Quilmes centro, de 10 a 18 h"
   // ---- Zonas de reparto (Tienda > Zonas de reparto). Sin zonas guardadas, el envío es el fijo de arriba ----
+  cashDiscount: number; // % de descuento por pagar en efectivo (0 = ninguno)
+  transferDiscount: number; // % de descuento por pagar por transferencia (0 = ninguno)
   deliveryZones: DeliveryZone[]; // hasta 6
   orderCutoffHour: number; // pedidos hasta esta hora (0 a 23) del día anterior al reparto
   otherLocalityMode: "coordinar" | "fijo"; // "Otra localidad": a coordinar por WhatsApp o costo fijo
@@ -132,8 +135,10 @@ export type Order = {
   paid: boolean;
   paidAt: string | null;
   subtotal: number;
+  discount?: number; // descuento por forma de pago, en pesos (los pedidos viejos no lo tienen = 0)
+  discountPercent?: number; // el % con el que se calculó
   deliveryCost: number;
-  total: number;
+  total: number; // subtotal - descuento + envío
   stockApplied: boolean; // uso interno: ¿ya se descontó el stock?
   items: OrderItem[];
 };

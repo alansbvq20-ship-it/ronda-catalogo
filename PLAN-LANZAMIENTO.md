@@ -66,7 +66,7 @@ Reglas y lógica:
 - El deliveryCost del pedido tiene que coincidir con la zona (validarlo en firestore.rules) y la fecha tiene que ser un día
   de reparto válido de esa zona. Pruebas de lógica (cálculo de próximas fechas con hora límite, Argentina) y de reglas.
 
-## [ ] Paso 4 · Ofertas y descuentos
+## [x] Paso 4 · Ofertas y descuentos
 
 - Producto con "Precio anterior" opcional: precio tachado y etiqueta "-X%"; filtro "Ofertas" en el catálogo.
 - En Ajustes: % de descuento por pago en efectivo y por transferencia. El carrito lo muestra según la forma de pago,

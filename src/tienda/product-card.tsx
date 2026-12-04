@@ -6,6 +6,7 @@ import { ProductImage } from "../shared/product-image";
 import { lineKey, type Product } from "../shared/types";
 import { hasVariants, isSoldOut, priceFrom, totalStock } from "../shared/variants";
 import { useCart } from "./cart";
+import { OfferPrice } from "./offer-price";
 
 /** Botones − y + (cantidad). Se usan en cada fila del catálogo y en la ficha. */
 export function Stepper({
@@ -125,7 +126,7 @@ export function ProductRow({ product }: { product: Product }) {
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3">
           <span className="text-base font-medium tabular-nums text-crema">
             {varies && <span className="mr-1 text-xs uppercase tracking-[0.15em] text-crema/70">Desde</span>}
-            {formatPrice(price)}
+            <OfferPrice product={product} price={price} />
           </span>
           {soldOut ? (
             <span className="text-xs font-semibold uppercase tracking-[0.15em] text-calabaza-400">Sin stock</span>

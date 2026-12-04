@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { Product } from "../../shared/types";
-import { isSoldOut } from "../../shared/variants";
+import { offerOf } from "../../shared/offers";
+import { isSoldOut, priceFrom } from "../../shared/variants";
 import { useCatalog } from "../catalog";
 import { Hero } from "../hero";
 import { SearchIcon } from "../icons";
@@ -15,12 +16,15 @@ export function HomePage() {
   const [search, setSearch] = useState("");
   const navRef = useRef<HTMLElement>(null);
   const wanted = params.get("c"); // /?c=mates baja directo a esa sección
+  const [onlyOffers, setOnlyOffers] = useState(false); // filtro "Ofertas"
+  const hasOffers = useMemo(() => products.some((p) => offerOf(p, priceFrom(p).price)), [products]);
 
   // Secciones por categoría. Primero los destacados y al final los sin stock.
   const sections = useMemo<Section[]>(() => {
     const text = search.trim().toLowerCase();
     const matches = products
       .filter((p) => !text || p.name.toLowerCase().includes(text) || p.description?.toLowerCase().includes(text))
+      .filter((p) => !onlyOffers || offerOf(p, priceFrom(p).price))
       .sort((a, b) => Number(b.featured) - Number(a.featured) || Number(isSoldOut(a)) - Number(isSoldOut(b)));
     const known = new Set(categories.map((c) => c.slug));
     const list: Section[] = categories.map((c) => ({
@@ -31,7 +35,7 @@ export function HomePage() {
     const others = matches.filter((p) => !known.has(p.category));
     if (others.length) list.push({ slug: "otros", name: "Otros", items: others });
     return list.filter((s) => s.items.length > 0);
-  }, [products, categories, search]);
+  }, [products, categories, search, onlyOffers]);
 
   // La barra de categorías es fija: medimos su alto para que al bajar a una sección
   // el título no quede tapado (puede ocupar 1, 2 o 3 líneas según el ancho).
@@ -77,13 +81,23 @@ export function HomePage() {
       </div>
 
       {/* ---------- Barra de categorías (queda fija al scrollear) ---------- */}
-      {sections.length > 0 && (
+      {(sections.length > 0 || onlyOffers) && (
         <nav
           ref={navRef}
           aria-label="Categorías"
           className="sticky top-[var(--header-h)] z-30 mt-4 border-y border-oro/20 bg-panel/95 px-3 py-1 backdrop-blur"
         >
           <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-x-1">
+            {(hasOffers || onlyOffers) && (
+              <button
+                type="button"
+                aria-pressed={onlyOffers}
+                onClick={() => setOnlyOffers((v) => !v)}
+                className={`min-h-11 px-3 text-xs font-bold uppercase tracking-[0.15em] ${onlyOffers ? "bg-calabaza-400 text-noche" : "text-calabaza-400"}`}
+              >
+                {onlyOffers ? "Ver todo" : "Ofertas"}
+              </button>
+            )}
             {sections.map((s) => (
               <button
                 key={s.slug}
@@ -101,7 +115,7 @@ export function HomePage() {
       {/* ---------- Catálogo por secciones ---------- */}
       <div className="mx-auto max-w-3xl px-5">
         {sections.length === 0 ? (
-          <p className="py-16 text-center text-crema/70">No encontramos productos.</p>
+          <p className="py-16 text-center text-crema/70">{onlyOffers ? "Por ahora no hay ofertas con esa búsqueda." : "No encontramos productos."}</p>
         ) : (
           sections.map((s) => (
             <section

@@ -15,6 +15,7 @@ import {
   WHATSAPP_NUDGE_TEXT,
 } from "../shared/order-logic";
 import { deliveryPromise, orderAddress, shippingText } from "../shared/delivery";
+import { discountLabel } from "../shared/offers";
 import { repo } from "../shared/repo";
 import { PAYMENT_LABEL, type Order } from "../shared/types";
 import { itemLabel } from "../shared/variants";
@@ -151,6 +152,12 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
               </li>
             ))}
           </ul>
+          {Boolean(order.discount) && (
+            <p className="mt-2 flex justify-between gap-3 text-sm text-calabaza-400">
+              <span>{discountLabel(order.paymentMethod, order.discountPercent ?? 0)}</span>
+              <span className="shrink-0 tabular-nums">-{formatARS(order.discount ?? 0)}</span>
+            </p>
+          )}
           {order.delivery === "envio" && (
             <p className="mt-2 flex justify-between text-sm text-crema/70">
               <span>Envío</span>

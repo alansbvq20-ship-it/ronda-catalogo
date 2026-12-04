@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import { MAX_DISCOUNT } from "../../shared/offers";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
 import { useAdmin } from "../auth";
@@ -40,6 +41,8 @@ export function SettingsPage() {
         whatsappNumber: whatsapp,
         deliveryCost: number("deliveryCost"),
         freeDeliveryFrom: number("freeDeliveryFrom"),
+        cashDiscount: Math.min(MAX_DISCOUNT, number("cashDiscount")),
+        transferDiscount: Math.min(MAX_DISCOUNT, number("transferDiscount")),
         pickupInfo: String(form.get("pickupInfo") ?? "").trim(),
         defaultLocality: String(form.get("defaultLocality") ?? "").trim(),
       });
@@ -130,6 +133,21 @@ export function SettingsPage() {
                   <span className="text-xs font-normal text-crema/70">0 = nunca</span>
                 </label>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid gap-1 text-sm font-medium">
+                  Descuento en efectivo (%)
+                  <input name="cashDiscount" type="number" min={0} max={MAX_DISCOUNT} step={1} inputMode="numeric" defaultValue={settings.cashDiscount ?? 0} className={inputClass} />
+                  <span className="text-xs font-normal text-crema/70">0 = ninguno</span>
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  Descuento por transferencia (%)
+                  <input name="transferDiscount" type="number" min={0} max={MAX_DISCOUNT} step={1} inputMode="numeric" defaultValue={settings.transferDiscount ?? 0} className={inputClass} />
+                  <span className="text-xs font-normal text-crema/70">0 = ninguno</span>
+                </label>
+              </div>
+              <p className="-mt-1 text-xs text-crema/70">
+                Se descuenta de los productos (no del envío) según cómo elige pagar el cliente. Máximo {MAX_DISCOUNT} %.
+              </p>
               <label className="grid gap-1 text-sm font-medium">
                 Info de retiro
                 <input name="pickupInfo" defaultValue={settings.pickupInfo} placeholder="Retiro en Quilmes centro, de 10 a 18 h" className={inputClass} />

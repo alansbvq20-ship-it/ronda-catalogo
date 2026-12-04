@@ -93,6 +93,7 @@ function toProduct(snap: DocumentSnapshot): Product {
     subtitle: d.subtitle ?? "",
     description: d.description ?? "",
     price: d.price ?? null,
+    oldPrice: d.oldPrice ?? null,
     category: d.category,
     image: d.image ?? null,
     stock: d.stock ?? null,

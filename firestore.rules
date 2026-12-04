@@ -264,6 +264,21 @@ service cloud.firestore {
         && o.deliveryDate < request.time + duration.value(45, 'd');
     }
 
+    // ---------- Descuento por forma de pago ----------
+    // Settings guarda cashDiscount y transferDiscount (% enteros). El descuento es el % de los productos (no del envío),
+    // redondeado para abajo: es la cuenta de src/shared/offers.ts (discountAmount). Los pedidos de versiones viejas de la
+    // tienda no traen "discount": valen como sin descuento (el cliente paga de más, nunca de menos).
+    function discountPct(s, method) {
+      return method == 'efectivo' ? (('cashDiscount' in s) ? s.cashDiscount : 0)
+           : method == 'transferencia' ? (('transferDiscount' in s) ? s.transferDiscount : 0)
+           : 0;
+    }
+
+    function validDiscount(s, o) {
+      return (!('discount' in o) || (o.discount is int && o.discount == math.floor(o.subtotal * discountPct(s, o.paymentMethod) / 100)))
+        && (!('discountPercent' in o) || o.discountPercent == discountPct(s, o.paymentMethod));
+    }
+
     function isValidNewOrder(orderId, o) {
       let counter = get(/databases/$(database)/documents/counters/orders).data;
       let counterAfter = getAfter(/databases/$(database)/documents/counters/orders).data;
@@ -283,7 +298,8 @@ service cloud.firestore {
         && o.keys().hasOnly(['number', 'createdAt', 'updatedAt', 'customerName', 'phone', 'delivery', 'address',
                              'notes', 'paymentMethod', 'status', 'paid', 'paidAt', 'subtotal', 'deliveryCost',
                              'total', 'stockApplied', 'items', 'source',
-                             'zoneId', 'zoneName', 'locality', 'deliveryDate', 'deliveryHours'])
+                             'zoneId', 'zoneName', 'locality', 'deliveryDate', 'deliveryHours',
+                             'discount', 'discountPercent'])
         // El origen es opcional (versiones viejas de la tienda no lo mandan), pero un visitante
         // solo puede crear pedidos "catalogo": los "particular" los carga únicamente el admin.
         && (!('source' in o) || o.source == 'catalogo')
@@ -311,7 +327,9 @@ service cloud.firestore {
         // subtotal, así que el total del pedido es parcial hasta que el admin completa el precio.
         && o.items is list && o.items.size() >= 1 && o.items.size() <= 20
         && isMoney(o.subtotal) && isMoney(o.deliveryCost) && isMoney(o.total)
-        && o.total == o.subtotal + o.deliveryCost;
+        // El total tiene que cerrar: productos - descuento por forma de pago + envío (ver validDiscount)
+        && validDiscount(settings, o)
+        && o.total == o.subtotal - (('discount' in o) ? o.discount : 0) + o.deliveryCost;
     }
   }
 }

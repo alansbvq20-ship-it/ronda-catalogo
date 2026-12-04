@@ -208,6 +208,8 @@ export const seedSettings: Settings = {
   logo: null,
   instagram: "",
   howToBuy: ["Elegí tus productos y sumalos a tu pedido.", "Completá tus datos y elegí cómo recibirlo.", "Enviá el pedido por WhatsApp y lo confirmamos con vos."],
+  metaPixelId: "",
+  googleAnalyticsId: "",
   comingSoon: true, // arranca activado: la tienda muestra "Muy pronto" hasta que el dueño la abra
   comingSoonText: "Estamos preparando todo para abrir. Dejanos tu WhatsApp y te avisamos primero.",
   faqs: [

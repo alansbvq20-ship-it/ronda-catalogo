@@ -1,5 +1,6 @@
 // Pruebas de las reglas del negocio. Correlas con: npm test
 import { describe, expect, it } from "vitest";
+import { cleanGaId, cleanPixelId, gaEvent, metaEvent } from "./analytics";
 import {
   hasPriceToConfirm,
   destinationText,
@@ -654,5 +655,32 @@ describe("descuento por forma de pago", () => {
     const viejo = repriceOrder({ items: [{ productId: "a", name: "A", category: "c", unitPrice: 1000, quantity: 1 }], delivery: "retiro" }, [2000], 0);
     if ("error" in viejo) throw new Error(viejo.error);
     expect(viejo).toMatchObject({ discount: 0, total: 2000 });
+  });
+});
+
+describe("medición (Meta Pixel y Google Analytics)", () => {
+  it("valida los IDs y deja vacío lo que no sirve", () => {
+    expect(cleanPixelId(" 123456789012345 ")).toBe("123456789012345");
+    expect(cleanPixelId("abc")).toBe("");
+    expect(cleanPixelId("<script>")).toBe("");
+    expect(cleanPixelId("")).toBe("");
+    expect(cleanGaId("g-abc123def4")).toBe("G-ABC123DEF4");
+    expect(cleanGaId("UA-12345-1")).toBe("");
+    expect(cleanGaId(undefined)).toBe("");
+  });
+
+  it("pedido enviado lleva el total en pesos", () => {
+    expect(metaEvent({ type: "order_sent", number: 1005, total: 25000 })).toEqual({
+      name: "Purchase",
+      data: { value: 25000, currency: "ARS", order_id: "1005" },
+    });
+    expect(gaEvent({ type: "order_sent", number: 1005, total: 25000 }).data).toMatchObject({ transaction_id: "1005", value: 25000, currency: "ARS" });
+  });
+
+  it("agregar al pedido multiplica por la cantidad, y sin precio no manda importe", () => {
+    expect(metaEvent({ type: "add_to_cart", id: "a", name: "Mate", price: 1000, quantity: 3 }).data).toMatchObject({ value: 3000, currency: "ARS" });
+    expect(metaEvent({ type: "add_to_cart", id: "a", name: "Mate", price: null, quantity: 1 }).data).not.toHaveProperty("value");
+    expect(metaEvent({ type: "view_product", id: "a", name: "Mate", price: 1000, category: "mates" }).name).toBe("ViewContent");
+    expect(gaEvent({ type: "view_product", id: "a", name: "Mate", price: 1000, category: "mates" }).name).toBe("view_item");
   });
 });

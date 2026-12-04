@@ -2,6 +2,7 @@ import { useState } from "react";
 import { parseArPhone, PHONE_ERROR } from "../../shared/order-logic";
 import { PhoneField } from "../../shared/phone-field";
 import { repo } from "../../shared/repo";
+import { track } from "../analytics";
 import { useCatalog } from "../catalog";
 import { InstagramIcon } from "../icons";
 
@@ -25,6 +26,7 @@ export function ComingSoonPage() {
     setBusy(true);
     try {
       await repo.addInterested(name.trim().slice(0, 80), parsed.e164);
+      track({ type: "lead" });
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No pudimos guardar tus datos. Probá de nuevo.");

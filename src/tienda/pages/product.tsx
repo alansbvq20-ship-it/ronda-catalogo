@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
 import { lineKey } from "../../shared/types";
 import { findVariant, hasVariants, isSoldOut, priceFrom, stockOf, totalStock, unitPriceOf } from "../../shared/variants";
 import { completeYourRound, kindOf } from "../../shared/suggestions";
+import { track } from "../analytics";
 import { Gallery } from "../gallery";
 import { OfferPrice } from "../offer-price";
 import { useCart } from "../cart";
@@ -21,6 +22,12 @@ export function ProductPage() {
   const [pickedVariant, setPickedVariant] = useState("");
 
   const product = products.find((p) => p.slug === slug);
+  // Medición: una vista por producto abierto
+  const viewedId = product?.id;
+  useEffect(() => {
+    const p = products.find((x) => x.id === viewedId);
+    if (p) track({ type: "view_product", id: p.id, name: p.name, price: p.price, category: p.category });
+  }, [viewedId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!product) return <NotFound />;
 
   // Con variantes hay que elegir una antes de agregar (si hay una sola, ya viene elegida).

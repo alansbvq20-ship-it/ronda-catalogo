@@ -83,6 +83,9 @@ export type Settings = {
   faqs: Faq[]; // preguntas frecuentes (hasta 10)
   // ---- Modo "Próximamente" (Tienda > Próximamente): la tienda muestra solo un formulario para avisar cuando abra ----
   comingSoon: boolean;
+  // ---- Medición (Ajustes > Medición): vacío = no se carga nada ----
+  metaPixelId: string; // ID de Meta Pixel (solo dígitos)
+  googleAnalyticsId: string; // ID de Google Analytics 4 ("G-XXXXXXXXXX")
   comingSoonText: string;
 };
 

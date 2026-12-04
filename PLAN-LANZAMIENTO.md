@@ -92,7 +92,7 @@ En la pestaña Tienda del panel, un interruptor "Próximamente". Activado, la ti
 (guardado en una colección "interesados", solo legible por admin; en el panel, una lista con botón para escribirles).
 Reglas y pruebas. Arrancá con el modo Próximamente ACTIVADO.
 
-## [ ] Paso 8 · Medición para publicidad
+## [x] Paso 8 · Medición para publicidad
 
 En Ajustes, campos opcionales "ID de Meta Pixel" y "ID de Google Analytics". Si están cargados, la tienda los activa
 y registra: vista de producto, agregar al pedido y pedido enviado (con el total). Si están vacíos, no se carga nada.

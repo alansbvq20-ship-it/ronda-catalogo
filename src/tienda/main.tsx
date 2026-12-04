@@ -1,7 +1,8 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
 import "../shared/oscuro.css";
+import { initAnalytics } from "./analytics";
 import { CatalogProvider, useCatalog } from "./catalog";
 import { CartProvider } from "./cart";
 import { Layout } from "./layout";
@@ -17,6 +18,10 @@ import { NotFound } from "./pages/not-found";
 /** Con el modo "Próximamente" activado (en el panel, Tienda), el cliente ve solo esa pantalla. */
 function App() {
   const { settings } = useCatalog();
+  // Meta Pixel / Google Analytics: se activan solo si hay IDs cargados en Ajustes
+  useEffect(() => {
+    initAnalytics(settings);
+  }, [settings.metaPixelId, settings.googleAnalyticsId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (settings.comingSoon) return <ComingSoonPage />;
   return (
     <CartProvider>

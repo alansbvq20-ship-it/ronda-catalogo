@@ -8,6 +8,7 @@ import { useAdminData } from "../orders-context";
 import { Card, PageTitle, inputClass } from "../ui";
 import { CategoriesManager } from "../categories";
 import { ConfianzaEditor } from "../confianza-editor";
+import { cleanGaId, cleanPixelId } from "../../shared/analytics";
 import { Hero } from "../../tienda/hero";
 import { HERO_IMAGE, LOGO_IMAGE, compressImage } from "../image";
 
@@ -49,6 +50,17 @@ export function SettingsPage() {
       });
       await reloadSettings();
     }, "Ajustes guardados.");
+  }
+
+  async function saveTracking(form: FormData) {
+    const rawPixel = String(form.get("metaPixelId") ?? "").trim();
+    const rawGa = String(form.get("googleAnalyticsId") ?? "").trim();
+    await run(async () => {
+      if (rawPixel && !cleanPixelId(rawPixel)) throw new Error("El ID de Meta Pixel son solo números (por ejemplo 123456789012345).");
+      if (rawGa && !cleanGaId(rawGa)) throw new Error("El ID de Google Analytics empieza con G- (por ejemplo G-ABC123DEF4).");
+      await repo.saveSettings({ metaPixelId: cleanPixelId(rawPixel), googleAnalyticsId: cleanGaId(rawGa) });
+      await reloadSettings();
+    }, "Medición guardada. Se activa la próxima vez que se abra la tienda.");
   }
 
   const catalogUrl = location.origin + "/";
@@ -168,6 +180,28 @@ export function SettingsPage() {
         )}
 
         {settings && <Portada key={settings.heroImage?.length ?? 0} onMessage={setMsg} />}
+
+        {settings && (
+          <Card>
+            <form onSubmit={(e) => { e.preventDefault(); void saveTracking(new FormData(e.currentTarget)); }} className="grid gap-3">
+              <h2 className="font-display text-2xl font-semibold text-oro">Medición para publicidad</h2>
+              <p className="text-sm text-crema/70">
+                Opcional. Con estos IDs podés ver cuánta gente mira productos, agrega al pedido y envía pedidos, y armar anuncios. Si los dejás vacíos, la tienda no carga nada de Meta ni de Google.
+              </p>
+              <label className="grid gap-1 text-sm font-medium">
+                ID de Meta Pixel
+                <input name="metaPixelId" defaultValue={settings.metaPixelId ?? ""} placeholder="123456789012345" inputMode="numeric" className={inputClass} />
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                ID de Google Analytics
+                <input name="googleAnalyticsId" defaultValue={settings.googleAnalyticsId ?? ""} placeholder="G-ABC123DEF4" autoCapitalize="characters" className={inputClass} />
+              </label>
+              <button disabled={busy} className="btn-oro justify-self-start px-5 py-2.5 disabled:opacity-50">
+                Guardar
+              </button>
+            </form>
+          </Card>
+        )}
 
         {settings && <ConfianzaEditor settings={settings} reloadSettings={reloadSettings} onMessage={setMsg} />}
 

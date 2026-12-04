@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { lineKey, type CartItem } from "../shared/types";
 import { findVariant, hasVariants, stockOf, unitPriceOf } from "../shared/variants";
+import { track } from "./analytics";
 import { useCatalog } from "./catalog";
 
 // El carrito vive en el navegador (localStorage). No necesita base de datos
@@ -108,6 +109,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       subtotal: items.reduce((n, i) => n + (i.price ?? 0) * i.quantity, 0),
       hasPriceToConfirm: items.some((i) => i.price === null),
       add: (item, quantity = 1) => {
+        track({ type: "add_to_cart", id: item.productId, name: item.name, price: item.price, quantity });
         // Aviso para mostrar el cartelito "Agregaste…" (lo escucha el layout)
         window.dispatchEvent(new CustomEvent("ronda-added", { detail: item.name }));
         const prev = read();

@@ -6,6 +6,7 @@ import { PhoneField } from "../../shared/phone-field";
 import { ProductImage } from "../../shared/product-image";
 import { repo } from "../../shared/repo";
 import { useStoreStatus } from "../../shared/use-store-status";
+import { track } from "../analytics";
 import { lineKey, PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
@@ -134,6 +135,7 @@ export function CartPage() {
         CUSTOMER_KEY,
         JSON.stringify({ name: order.customerName, phone: order.phone, address: order.address || customer.address }),
       );
+      track({ type: "order_sent", number: order.number, total: order.total });
       clear();
       setSent({ number: order.number, url });
       window.location.href = url; // abre WhatsApp (en el celular, la app)

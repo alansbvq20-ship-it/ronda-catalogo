@@ -97,7 +97,7 @@ Reglas y pruebas. Arrancá con el modo Próximamente ACTIVADO.
 En Ajustes, campos opcionales "ID de Meta Pixel" y "ID de Google Analytics". Si están cargados, la tienda los activa
 y registra: vista de producto, agregar al pedido y pedido enviado (con el total). Si están vacíos, no se carga nada.
 
-## [ ] Paso 9 · Limpieza antes de abrir
+## [x] Paso 9 · Limpieza antes de abrir
 
 - En el panel (Tienda), botón "Borrar productos de ejemplo" (con confirmación) y "Borrar pedidos de prueba".
 - Revisá textos: que no quede nada de "demo", "ejemplo" ni datos inventados en la tienda.

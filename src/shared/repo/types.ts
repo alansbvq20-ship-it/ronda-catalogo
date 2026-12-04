@@ -99,6 +99,10 @@ export interface Repo {
   saveCategory(category: Category): Promise<void>;
   deleteCategory(slug: string): Promise<void>;
   saveSettings(changes: Partial<Settings>): Promise<void>;
+  /** Limpieza antes de abrir: borra los productos de ejemplo (los del seed, por su link). Devuelve cuántos borró. */
+  deleteSampleProducts(): Promise<number>;
+  /** Limpieza antes de abrir: borra TODOS los pedidos y vuelve el contador a #1001. Devuelve cuántos borró. No toca el stock (la pantalla devuelve antes el de los pedidos que lo retienen). */
+  deleteAllOrders(): Promise<number>;
   /** ¿Ya existe la configuración inicial (ajustes y contador de pedidos)? */
   isInitialized(): Promise<boolean>;
   /** Crea la configuración inicial. Con withSamples, carga además productos de ejemplo. */

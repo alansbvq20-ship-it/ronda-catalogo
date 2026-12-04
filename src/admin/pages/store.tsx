@@ -15,6 +15,7 @@ import { useNow, useStoreStatus } from "../../shared/use-store-status";
 import { useAdminData } from "../orders-context";
 import { Card, PageTitle } from "../ui";
 import { ZonesEditor } from "../zones-editor";
+import { LaunchCard } from "../launch-card";
 
 type Msg = { ok: boolean; text: string };
 type DraftPause = { start: string; end: string }; // en el formato del campo: "2026-12-05T18:00" (hora de Argentina)
@@ -71,6 +72,8 @@ export function StorePage() {
         )}
         <p className="text-xs text-crema/60">Horario de Argentina. La tienda lo calcula con la hora actual; no hace falta tocar nada para que se reabra.</p>
       </Card>
+
+      <LaunchCard settings={settings} onMessage={setMsg} />
 
       <ComingSoonCard key={JSON.stringify([settings.comingSoon, settings.comingSoonText])} settings={settings} onMessage={setMsg} onSaved={reloadSettings} />
 

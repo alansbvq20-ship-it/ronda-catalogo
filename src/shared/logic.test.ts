@@ -1,5 +1,6 @@
 // Pruebas de las reglas del negocio. Correlas con: npm test
 import { describe, expect, it } from "vitest";
+import { launchChecklist, isSampleProduct } from "./launch-check";
 import { cleanGaId, cleanPixelId, gaEvent, metaEvent } from "./analytics";
 import {
   hasPriceToConfirm,
@@ -682,5 +683,25 @@ describe("medición (Meta Pixel y Google Analytics)", () => {
     expect(metaEvent({ type: "add_to_cart", id: "a", name: "Mate", price: null, quantity: 1 }).data).not.toHaveProperty("value");
     expect(metaEvent({ type: "view_product", id: "a", name: "Mate", price: 1000, category: "mates" }).name).toBe("ViewContent");
     expect(gaEvent({ type: "view_product", id: "a", name: "Mate", price: 1000, category: "mates" }).name).toBe("view_item");
+  });
+});
+
+describe("antes de abrir (limpieza)", () => {
+  const ok = { ...seedSettings, whatsappNumber: "5491155551234", announcement: "Envíos los jueves", pickupInfo: "Retiro en mi casa", instagram: "ronda", deliveryZones: seedSettings.deliveryZones };
+  const estado = (items: ReturnType<typeof launchChecklist>) => Object.fromEntries(items.map((i) => [i.id, i.ok]));
+
+  it("con los datos de relleno, marca todo lo pendiente", () => {
+    const e = estado(launchChecklist({ settings: { ...seedSettings, deliveryZones: [] }, products: seedProducts, orderCount: 3 }));
+    expect(e).toEqual({ whatsapp: false, textos: false, instagram: false, zonas: false, productos: false, pedidos: false });
+  });
+
+  it("con todo cargado y sin ejemplos, no queda nada pendiente", () => {
+    const e = estado(launchChecklist({ settings: ok, products: [{ slug: "mi-mate" }], orderCount: 0 }));
+    expect(Object.values(e).every(Boolean)).toBe(true);
+  });
+
+  it("reconoce los productos de ejemplo por su link y no toca los propios", () => {
+    expect(isSampleProduct({ slug: "mate-camionero" })).toBe(true);
+    expect(isSampleProduct({ slug: "mi-mate-propio" })).toBe(false);
   });
 });

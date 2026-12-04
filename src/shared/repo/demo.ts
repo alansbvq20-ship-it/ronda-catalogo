@@ -7,6 +7,7 @@ import { seedCategories, seedProducts, seedSettings } from "../seed";
 import { repriceOrder, stockDirection, stockLineDeltas } from "../order-logic";
 import { adjustStock, normalizeVariants, stockLinesByProduct } from "../variants";
 import { storeStatus } from "../store-hours";
+import { isSampleProduct } from "../launch-check";
 import type { Category, Interested, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
 
@@ -307,6 +308,22 @@ export function createDemoRepo(): Repo {
       const db = load();
       db.settings = { ...db.settings, ...changes };
       save(db);
+    },
+    async deleteSampleProducts() {
+      const db = load();
+      const samples = db.products.filter(isSampleProduct);
+      db.products = db.products.filter((p) => !isSampleProduct(p));
+      samples.forEach((p) => db.productImages && delete db.productImages[p.id]);
+      save(db);
+      return samples.length;
+    },
+    async deleteAllOrders() {
+      const db = load();
+      const count = db.orders.length;
+      db.orders = [];
+      db.nextNumber = 1001;
+      save(db);
+      return count;
     },
     async isInitialized() {
       return true;

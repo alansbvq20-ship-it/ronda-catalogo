@@ -28,6 +28,7 @@ import { repriceOrder, stockDirection, stockLineDeltas } from "../order-logic";
 import { dateFromInstant, deliveryInstant } from "../delivery";
 import { adjustStock, normalizeVariants, stockLinesByProduct, stockUpdate, type StockLine } from "../variants";
 import { seedCategories, seedProducts, seedSettings } from "../seed";
+import { isSampleProduct } from "../launch-check";
 import type { Category, Interested, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
 
@@ -464,6 +465,41 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
       await setDoc(settingsRef, settingsToFirestore(changes), { merge: true }).catch((e) => {
         throw friendly(e);
       });
+    },
+
+    async deleteSampleProducts() {
+      const snap = await getDocs(productsCol).catch((e) => {
+        throw friendly(e);
+      });
+      const samples = snap.docs.filter((d) => isSampleProduct({ slug: String(d.data().slug ?? "") }));
+      for (let i = 0; i < samples.length; i += 200) {
+        const batch = writeBatch(db);
+        samples.slice(i, i + 200).forEach((d) => {
+          batch.delete(d.ref);
+          batch.delete(doc(db, "productImages", d.id)); // si no tenía fotos extra, no pasa nada
+        });
+        await batch.commit().catch((e) => {
+          throw friendly(e);
+        });
+      }
+      return samples.length;
+    },
+
+    async deleteAllOrders() {
+      const snap = await getDocs(ordersCol).catch((e) => {
+        throw friendly(e);
+      });
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = writeBatch(db);
+        snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit().catch((e) => {
+          throw friendly(e);
+        });
+      }
+      await setDoc(counterRef, { next: 1001 }).catch((e) => {
+        throw friendly(e);
+      });
+      return snap.size;
     },
 
     async isInitialized() {

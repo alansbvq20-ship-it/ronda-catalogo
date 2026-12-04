@@ -72,7 +72,7 @@ Reglas y lógica:
 - En Ajustes: % de descuento por pago en efectivo y por transferencia. El carrito lo muestra según la forma de pago,
   se guarda en el pedido y figura en el WhatsApp. Reglas: el total sigue cerrando (subtotal - descuento + envío). Pruebas.
 
-## [ ] Paso 5 · Combos y sugerencias
+## [x] Paso 5 · Combos y sugerencias
 
 - En la ficha de producto, "Completá tu ronda": hasta 4 productos de otros rubros (si es un mate: bombillas, yerbas, termos),
   priorizando destacados y con stock.

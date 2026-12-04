@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
 import { lineKey } from "../../shared/types";
 import { findVariant, hasVariants, isSoldOut, priceFrom, stockOf, totalStock, unitPriceOf } from "../../shared/variants";
+import { completeYourRound } from "../../shared/suggestions";
 import { Gallery } from "../gallery";
 import { OfferPrice } from "../offer-price";
 import { useCart } from "../cart";
@@ -36,6 +37,7 @@ export function ProductPage() {
   const available = stock === null ? 20 : Math.max(0, stock - inCart);
   const category = categories.find((c) => c.slug === product.category);
   const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
+  const complete = completeYourRound(product, products, categories); // de otros rubros: bombillas, yerbas, termos…
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-5 sm:py-8">
@@ -165,6 +167,21 @@ export function ProductPage() {
           {settings.freeDeliveryFrom ? `Envío gratis desde ${formatARS(settings.freeDeliveryFrom)}` : "Envío o retiro, como prefieras"}
         </li>
       </ul>
+
+      {complete.length > 0 && (
+        <section className="mx-auto mt-12 max-w-3xl" aria-labelledby="completa-tu-ronda">
+          <h2 id="completa-tu-ronda" className="font-display text-[30px] font-semibold leading-none text-oro">
+            Completá tu ronda
+          </h2>
+          <p className="mt-1 text-sm text-crema/70">Lo que más se suma a este producto.</p>
+          <div className="mt-3 h-px bg-oro/30" />
+          <div>
+            {complete.map((p) => (
+              <ProductRow key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {related.length > 0 && (
         <section className="mx-auto mt-12 max-w-3xl">

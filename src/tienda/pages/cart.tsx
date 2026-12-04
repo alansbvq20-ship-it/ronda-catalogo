@@ -10,6 +10,8 @@ import { lineKey, PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMet
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
 import { Stepper } from "../product-card";
+import { suggestBombilla } from "../../shared/suggestions";
+import { hasVariants, priceFrom } from "../../shared/variants";
 import { discountAmount, discountLabel, discountPercentFor } from "../../shared/offers";
 import { activeZones, resolveDelivery, zonesEnabled, type DeliveryChoice } from "../../shared/delivery";
 import { DeliveryChooser, EMPTY_CHOICE } from "../delivery-chooser";
@@ -27,9 +29,9 @@ function savedCustomer(): { name: string; phone: string; address: string } {
 }
 
 export function CartPage() {
-  const { settings, products } = useCatalog();
+  const { settings, products, categories } = useCatalog();
   const status = useStoreStatus(settings);
-  const { items, issues, ready, subtotal, hasPriceToConfirm, setQuantity, remove, clear } = useCart();
+  const { items, issues, ready, subtotal, hasPriceToConfirm, add, setQuantity, remove, clear } = useCart();
   const hasIssues = Object.keys(issues).length > 0;
   const [delivery, setDelivery] = useState<Delivery>("envio");
   const [choice, setChoice] = useState<DeliveryChoice>(EMPTY_CHOICE); // localidad y día de entrega (si la tienda reparte por zonas)
@@ -78,6 +80,7 @@ export function CartPage() {
     );
   }
 
+  const bombilla = suggestBombilla(items, products, categories); // "¿Le sumás una bombilla?" si hay mate y ninguna bombilla
   const byZones = zonesEnabled(settings);
   const resolved = delivery === "envio" && byZones ? resolveDelivery(settings, choice, subtotal) : null;
   // Con zonas el envío sale de la localidad elegida; sin zonas, del envío fijo de Ajustes.
@@ -147,7 +150,8 @@ export function CartPage() {
       <div className="mt-3 h-px bg-oro/30" />
 
       <div className="mt-6 grid gap-8 md:grid-cols-[3fr_2fr]">
-        {/* Productos */}
+        {/* Productos y sugerencia */}
+        <div className="grid h-fit min-w-0 gap-4">
         <ul className="h-fit min-w-0 divide-y divide-oro/15 border border-oro/20 bg-panel">
           {items.map((item) => (
             <li key={lineKey(item)} className="flex items-center gap-3 p-3">
@@ -177,6 +181,36 @@ export function CartPage() {
             </li>
           ))}
         </ul>
+
+        {bombilla && (
+          <aside aria-label="Sugerencia" className="flex items-center gap-3 border border-oro/40 bg-oro/5 p-3">
+            <Link to={`/p/${bombilla.slug}`} className="w-14 shrink-0 overflow-hidden border border-oro/25">
+              <ProductImage name={bombilla.name} category={bombilla.category} image={bombilla.image} className="aspect-square w-full" />
+            </Link>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium uppercase tracking-[0.15em] text-oro">¿Le sumás una bombilla?</p>
+              <p className="line-clamp-2 break-words font-display text-lg font-semibold leading-tight">{bombilla.name}</p>
+              <p className="text-sm text-crema/75">{formatPrice(priceFrom(bombilla).price)}</p>
+            </div>
+            {hasVariants(bombilla) ? (
+              <Link to={`/p/${bombilla.slug}`} className="btn-oro px-4">
+                Elegir
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="btn-oro px-4"
+                aria-label={`Agregar ${bombilla.name} al pedido`}
+                onClick={() =>
+                  add({ productId: bombilla.id, slug: bombilla.slug, name: bombilla.name, price: bombilla.price, category: bombilla.category, image: bombilla.image, variantId: "", variant: "" })
+                }
+              >
+                Agregar
+              </button>
+            )}
+          </aside>
+        )}
+        </div>
 
         {/* Datos y envío */}
         <form onSubmit={(e) => { e.preventDefault(); void send(new FormData(e.currentTarget)); }} className="grid h-fit min-w-0 gap-5 border border-oro/20 bg-panel p-4 sm:p-5">

@@ -125,20 +125,54 @@ service cloud.firestore {
         + lineQty(items, 16, id) + lineQty(items, 17, id) + lineQty(items, 18, id) + lineQty(items, 19, id);
     }
 
+    //
+    // Productos con variantes: el stock vive en cada variante (campo "variants", una lista de hasta 6). Ahí el único
+    // cambio permitido es bajar el "stock" de las variantes (mismo id, mismo orden, mismos campos), y la SUMA de lo
+    // que bajó tiene que ser exactamente lo que el pedido lleva de ese producto (de 1 a 20 unidades). No se comprueba
+    // cuál variante lleva cuánto (sería pasar el tope de expresiones): el límite es que nadie baja más que el pedido.
     function isStockReservation(id, before, after) {
       let counter = get(/databases/$(database)/documents/counters/orders).data;
       let orderPath = /databases/$(database)/documents/orders/$(string(counter.next));
-      return after.diff(before).affectedKeys().hasOnly(['stock'])
-        && before.active == true
-        && before.stock is int && after.stock is int
-        && after.stock >= 0
-        && after.stock < before.stock
+      let changed = after.diff(before).affectedKeys();
+      return before.active == true
         && !exists(orderPath)
         && existsAfter(orderPath)
         && getAfter(orderPath).data.stockApplied == true
-        && before.stock - after.stock >= 1
-        && before.stock - after.stock <= 20
-        && before.stock - after.stock == reservedQty(getAfter(orderPath).data.items, id);
+        && (
+          (changed.hasOnly(['stock'])
+            && before.stock is int && after.stock is int
+            && after.stock >= 0
+            && after.stock < before.stock
+            && before.stock - after.stock >= 1
+            && before.stock - after.stock <= 20
+            && before.stock - after.stock == reservedQty(getAfter(orderPath).data.items, id))
+          ||
+          (changed.hasOnly(['variants'])
+            && variantsReserved(before.variants, after.variants, reservedQty(getAfter(orderPath).data.items, id)))
+        );
+    }
+
+    // Variante i: igual que antes salvo el stock, que no puede subir ni bajar de 0 (y si no se controlaba, sigue sin controlarse).
+    function variantOk(b, a, i) {
+      return b.size() <= i
+        || (a[i].id == b[i].id
+            && a[i].diff(b[i]).affectedKeys().hasOnly(['stock'])
+            && (b[i].stock is int
+                ? (a[i].stock is int && a[i].stock >= 0 && a[i].stock <= b[i].stock)
+                : a[i].stock == b[i].stock));
+    }
+
+    function variantDrop(b, a, i) {
+      return b.size() > i && b[i].stock is int ? b[i].stock - a[i].stock : 0;
+    }
+
+    function variantsReserved(b, a, reserved) {
+      return b is list && a is list && b.size() >= 1 && b.size() <= 6 && a.size() == b.size()
+        && variantOk(b, a, 0) && variantOk(b, a, 1) && variantOk(b, a, 2)
+        && variantOk(b, a, 3) && variantOk(b, a, 4) && variantOk(b, a, 5)
+        && variantDrop(b, a, 0) + variantDrop(b, a, 1) + variantDrop(b, a, 2)
+           + variantDrop(b, a, 3) + variantDrop(b, a, 4) + variantDrop(b, a, 5) == reserved
+        && reserved >= 1 && reserved <= 20;
     }
 
     // ---------- Administradores ----------

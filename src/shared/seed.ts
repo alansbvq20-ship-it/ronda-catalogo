@@ -157,8 +157,8 @@ export const seedProducts: Product[] = (
     stock: 3,
     featured: true,
   },
-] as (Omit<Product, "id" | "active" | "subtitle"> & { subtitle?: string })[]
-).map((p) => ({ subtitle: "", ...p, id: p.slug, active: true }));
+] as (Omit<Product, "id" | "active" | "subtitle" | "variantLabel" | "variants"> & { subtitle?: string })[]
+).map((p) => ({ subtitle: "", variantLabel: "", variants: [], ...p, id: p.slug, active: true }));
 
 export const seedSettings: Settings = {
   storeName: "Ronda",

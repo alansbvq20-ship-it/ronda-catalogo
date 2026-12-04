@@ -13,6 +13,9 @@ import {
 } from "./types";
 import type { NewOrderInput, OrderDraft } from "./repo/types";
 import { storeStatus } from "./store-hours";
+import { adjustStock, findVariant, hasVariants, itemLabel, stockLinesByProduct, unitPriceOf, type StockLine } from "./variants";
+
+export { stockShortage } from "./variants";
 
 export function deliveryCost(settings: Settings, delivery: Delivery, subtotal: number) {
   if (delivery === "retiro") return 0;
@@ -41,7 +44,7 @@ export const hasPriceToConfirm = (items: Pick<OrderItem, "unitPrice">[]) => item
  * Devuelve un error legible si algo no cierra.
  */
 export function buildOrderItems(
-  cart: { productId: string; quantity: number }[],
+  cart: { productId: string; variantId?: string; quantity: number }[],
   products: Product[],
 ): { items: OrderItem[] } | { error: string } {
   if (cart.length === 0) return { error: "Tu carrito está vacío." };
@@ -55,15 +58,27 @@ export function buildOrderItems(
       return { error: "Un producto del carrito ya no está disponible. Revisá el carrito." };
     }
     if (!(quantity > 0) || quantity > MAX_QTY) return { error: "Hay una cantidad inválida en el carrito." };
-    const shortage = stockShortage(product.name, product.stock, quantity);
-    if (shortage) return { error: shortage };
+    const variantId = line.variantId ?? "";
+    const variant = findVariant(product, variantId);
+    if (hasVariants(product) && !variant) {
+      return { error: `Elegí una opción de "${product.name}" (o una que siga disponible). Revisá el carrito.` };
+    }
+    if (!hasVariants(product) && variantId) return { error: "Un producto del carrito cambió. Revisá el carrito." };
     items.push({
       productId: product.id,
       name: product.name,
       category: product.category,
-      unitPrice: product.price,
+      unitPrice: unitPriceOf(product, variantId),
       quantity,
+      ...(variant ? { variantId: variant.id, variant: variant.name } : {}),
     });
+  }
+
+  // Stock: se comprueba por producto con todas sus líneas juntas (las variantes tienen cada una su stock).
+  for (const [productId, lines] of stockLinesByProduct(items)) {
+    const product = products.find((p) => p.id === productId)!;
+    const result = adjustStock(product, lines);
+    if ("error" in result) return result;
   }
   return { items };
 }
@@ -75,7 +90,7 @@ export function whatsappOrderText(order: Order, settings: Settings) {
     `¡Hola ${settings.storeName}! Quiero hacer este pedido:`,
     ``,
     `*Pedido #${order.number}*`,
-    ...order.items.map((i) => `• ${i.quantity} × ${i.name} — ${i.unitPrice === null ? PRICE_ON_REQUEST : formatARS(lineTotal(i))}`),
+    ...order.items.map((i) => `• ${i.quantity} × ${itemLabel(i)} — ${i.unitPrice === null ? PRICE_ON_REQUEST : formatARS(lineTotal(i))}`),
     ``,
     `${partial ? "Subtotal parcial" : "Subtotal"}: ${formatARS(order.subtotal)}`,
     order.delivery === "envio"
@@ -164,27 +179,28 @@ export function neededByProduct(items: Pick<OrderItem, "productId" | "quantity">
   return needs;
 }
 
-/** Mensaje claro si no alcanza el stock para reservar `quantity` unidades; null si alcanza (o no se controla stock). */
-export function stockShortage(name: string, stock: number | null, quantity: number): string | null {
-  if (stock === null || quantity <= stock) return null;
-  return stock === 0
-    ? `"${name}" se quedó sin stock. Sacalo del carrito para continuar.`
-    : `Solo quedan ${stock} de "${name}". Ajustá la cantidad.`;
-}
-
 /**
- * Qué cambia en el stock al editar las cantidades de un pedido que ya retiene stock:
- * delta positivo = hay que descontar más; negativo = se devuelve. Solo devuelve los productos que cambian.
+ * Qué cambia en el stock al editar las cantidades de un pedido que ya retiene stock, producto por producto
+ * (y variante por variante): delta positivo = hay que descontar más; negativo = se devuelve.
+ * Solo devuelve los productos que cambian.
  */
-export function stockDeltas(items: Pick<OrderItem, "productId" | "quantity">[], newQuantities: number[]) {
-  const before = neededByProduct(items);
-  const after = neededByProduct(items.map((i, n) => ({ productId: i.productId, quantity: newQuantities[n] })));
-  const deltas: { productId: string; delta: number }[] = [];
-  for (const [productId, qty] of after) {
-    const delta = qty - (before.get(productId) ?? 0);
-    if (delta !== 0) deltas.push({ productId, delta });
+export function stockLineDeltas(
+  items: Pick<OrderItem, "productId" | "variantId" | "quantity">[],
+  newQuantities: number[],
+): { productId: string; lines: StockLine[] }[] {
+  const lines = new Map<string, Map<string, number>>(); // productId -> variantId -> delta
+  items.forEach((i, n) => {
+    const perVariant = lines.get(i.productId) ?? new Map<string, number>();
+    const key = i.variantId ?? "";
+    perVariant.set(key, (perVariant.get(key) ?? 0) + (newQuantities[n] - i.quantity));
+    lines.set(i.productId, perVariant);
+  });
+  const result: { productId: string; lines: StockLine[] }[] = [];
+  for (const [productId, perVariant] of lines) {
+    const changed = [...perVariant].filter(([, delta]) => delta !== 0).map(([variantId, delta]) => ({ variantId, delta }));
+    if (changed.length) result.push({ productId, lines: changed });
   }
-  return deltas;
+  return result;
 }
 
 /**
@@ -251,7 +267,7 @@ const isPrice = (n: unknown): n is number => typeof n === "number" && Number.isI
 
 export type ParticularOrderInput = Omit<NewOrderInput, "cart"> & {
   /** Con unitPrice se usa ese precio (descuento, precio acordado; null = a consultar); sin él, el del catálogo. */
-  cart: { productId: string; quantity: number; unitPrice?: number | null }[];
+  cart: { productId: string; variantId?: string; quantity: number; unitPrice?: number | null }[];
   /** Con deliveryCost se usa ese envío; sin él, el que sale de Ajustes. */
   deliveryCost?: number;
 };
@@ -281,12 +297,23 @@ export function prepareParticularOrder(
     const quantity = Math.floor(Number(line.quantity));
     if (!product) return { error: "Un producto ya no existe. Sacalo del pedido." };
     if (!(quantity > 0) || quantity > 99) return { error: `Cantidad inválida en "${product.name}".` };
-    if (product.stock !== null && quantity > product.stock) {
-      return { error: `Solo quedan ${product.stock} de "${product.name}" en stock.` };
-    }
-    const unitPrice = line.unitPrice === undefined ? product.price : line.unitPrice;
+    const variantId = line.variantId ?? "";
+    const variant = findVariant(product, variantId);
+    if (hasVariants(product) && !variant) return { error: `Elegí una opción de "${product.name}".` };
+    const unitPrice = line.unitPrice === undefined ? unitPriceOf(product, variantId) : line.unitPrice;
     if (unitPrice !== null && !isPrice(unitPrice)) return { error: `Precio inválido en "${product.name}".` };
-    items.push({ productId: product.id, name: product.name, category: product.category, unitPrice, quantity });
+    items.push({
+      productId: product.id,
+      name: product.name,
+      category: product.category,
+      unitPrice,
+      quantity,
+      ...(variant ? { variantId: variant.id, variant: variant.name } : {}),
+    });
+  }
+  for (const [productId, lines] of stockLinesByProduct(items)) {
+    const result = adjustStock(products.find((p) => p.id === productId)!, lines);
+    if ("error" in result) return result;
   }
 
   const subtotal = sumLines(items);
@@ -430,7 +457,7 @@ export function whatsappToCustomer(order: Order, storeName: string) {
     case "nuevo":
       return [
         `¡Hola ${first}! Te escribimos de ${storeName} por tu pedido #${order.number}:`,
-        ...order.items.map((i) => `• ${i.quantity} × ${i.name}`),
+        ...order.items.map((i) => `• ${i.quantity} × ${itemLabel(i)}`),
         `Total: ${total}. ¿Lo confirmamos?`,
       ].join("\n");
     case "confirmado":

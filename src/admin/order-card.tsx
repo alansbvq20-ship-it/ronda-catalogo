@@ -16,6 +16,7 @@ import {
 } from "../shared/order-logic";
 import { repo } from "../shared/repo";
 import { PAYMENT_LABEL, type Order } from "../shared/types";
+import { itemLabel } from "../shared/variants";
 import { useAdminData } from "./orders-context";
 import { Card, PaidBadge, StatusBadge, formatDateTime, timeAgo } from "./ui";
 
@@ -132,7 +133,7 @@ export function OrderCard({ order, storeName }: { order: Order; storeName: strin
             {order.items.map((i, n) => (
               <li key={n} className="flex justify-between gap-3">
                 <span className="min-w-0">
-                  <span className="font-semibold">{i.quantity} ×</span> {i.name}
+                  <span className="font-semibold">{i.quantity} ×</span> {itemLabel(i)}
                 </span>
                 {i.unitPrice === null ? (
                   <span className="shrink-0 text-xs font-medium uppercase tracking-[0.1em] text-calabaza-400">{PRICE_ON_REQUEST}</span>
@@ -252,7 +253,7 @@ function PriceEditor({
       <p className="etiqueta text-oro">Editar precios y cantidades</p>
       {order.items.map((item, n) => (
         <div key={n} className="grid gap-1.5 border border-oro/20 p-2.5 text-sm">
-          <span className="font-semibold">{item.name}</span>
+          <span className="font-semibold">{itemLabel(item)}</span>
           <div className="grid grid-cols-[5rem_1fr] gap-3">
             <label className="grid gap-1">
               <span className="text-xs text-crema/70">Cantidad</span>

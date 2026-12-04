@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { formatARS, formatPrice } from "../../shared/format";
+import { lineKey } from "../../shared/types";
+import { findVariant, hasVariants, isSoldOut, priceFrom, stockOf, totalStock, unitPriceOf } from "../../shared/variants";
 import { Gallery } from "../gallery";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
@@ -14,12 +16,23 @@ export function ProductPage() {
   const { items, add } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [pickedVariant, setPickedVariant] = useState("");
 
   const product = products.find((p) => p.slug === slug);
   if (!product) return <NotFound />;
 
-  const inCart = items.find((i) => i.productId === product.id)?.quantity ?? 0;
-  const available = product.stock === null ? 20 : Math.max(0, product.stock - inCart);
+  // Con variantes hay que elegir una antes de agregar (si hay una sola, ya viene elegida).
+  const withVariants = hasVariants(product);
+  const variantId = findVariant(product, pickedVariant)?.id ?? (product.variants.length === 1 ? product.variants[0].id : "");
+  const variant = findVariant(product, variantId);
+  const needsChoice = withVariants && !variant;
+  const label = product.variantLabel || "opción";
+  const price = needsChoice ? priceFrom(product) : { price: unitPriceOf(product, variantId), varies: false };
+  const stock = needsChoice ? totalStock(product) : stockOf(product, variantId);
+  const soldOut = isSoldOut(product);
+
+  const inCart = items.find((i) => lineKey(i) === lineKey({ productId: product.id, variantId }))?.quantity ?? 0;
+  const available = stock === null ? 20 : Math.max(0, stock - inCart);
   const category = categories.find((c) => c.slug === product.category);
   const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
 
@@ -40,17 +53,54 @@ export function ProductPage() {
       </nav>
 
       <div className="mt-3 grid gap-8 md:grid-cols-2 md:gap-12">
-        <Gallery key={product.id} product={product} />
+        <Gallery key={product.id} product={product} photoIndex={variant?.photo ?? null} />
 
         <div className="flex min-w-0 flex-col gap-4 md:pt-4">
           {category && <p className="text-xs font-medium uppercase tracking-[0.2em] text-oro">{category.name}</p>}
           <h1 className="break-words font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">{product.name}</h1>
           {product.subtitle && <p className="-mt-2 text-lg text-crema/75">{product.subtitle}</p>}
-          <p className="text-2xl font-medium text-oro">{formatPrice(product.price)}</p>
+          <p className="text-2xl font-medium text-oro">
+            {price.varies && <span className="mr-2 text-xs uppercase tracking-[0.15em] text-crema/70">Desde</span>}
+            {formatPrice(price.price)}
+          </p>
           <div className="h-px bg-oro/30" />
           {product.description && <p className="text-base leading-relaxed text-crema/80 sm:text-lg">{product.description}</p>}
 
-          {product.stock === 0 ? (
+          {withVariants && !soldOut && (
+            <fieldset>
+              <legend className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-crema/75">
+                {product.variantLabel || "Opción"}
+                {variant && <span className="ml-2 normal-case tracking-normal text-oro">{variant.name}</span>}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {product.variants.map((v) => {
+                  const out = v.stock === 0;
+                  const on = v.id === variantId;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      disabled={out}
+                      aria-pressed={on}
+                      onClick={() => {
+                        setPickedVariant(v.id);
+                        setQuantity(1);
+                        setAdded(false);
+                      }}
+                      className={`min-h-11 border px-4 py-2 text-sm ${
+                        on ? "border-oro bg-oro font-semibold text-noche" : out ? "border-oro/25 text-crema/40 line-through" : "border-oro/60 text-crema"
+                      }`}
+                    >
+                      {v.name}
+                      {out && <span className="ml-1 text-[11px] no-underline">· agotado</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+
+          {soldOut ? (
             <p className="border border-calabaza-400/60 px-4 py-3 text-center text-sm font-medium text-calabaza-400">Sin stock por ahora.</p>
           ) : (
             <div className="flex items-stretch gap-3">
@@ -62,16 +112,18 @@ export function ProductPage() {
                 plusDisabled={quantity >= available}
               />
               <button
-                disabled={available === 0}
+                disabled={available === 0 || needsChoice}
                 onClick={() => {
                   add(
                     {
                       productId: product.id,
                       slug: product.slug,
-                      name: product.name,
-                      price: product.price,
+                      name: variant ? `${product.name} (${variant.name})` : product.name,
+                      price: price.price,
                       category: product.category,
                       image: product.image,
+                      variantId,
+                      variant: variant?.name ?? "",
                     },
                     Math.min(quantity, available),
                   );
@@ -80,7 +132,7 @@ export function ProductPage() {
                 }}
                 className="btn-oro min-h-11 min-w-0 flex-1 px-3"
               >
-                {available === 0 ? "Ya tenés todo el stock" : "Agregar al pedido"}
+                {needsChoice ? `Elegí ${label.toLowerCase()}` : available === 0 ? "Ya tenés todo el stock" : "Agregar al pedido"}
               </button>
             </div>
           )}
@@ -94,8 +146,8 @@ export function ProductPage() {
               o seguí mirando.
             </p>
           )}
-          {product.stock !== null && product.stock > 0 && product.stock <= 3 && (
-            <p className="text-sm font-medium text-calabaza-400">¡Quedan solo {product.stock}!</p>
+          {stock !== null && stock > 0 && stock <= 3 && (
+            <p className="text-sm font-medium text-calabaza-400">¡Quedan solo {stock}!</p>
           )}
         </div>
       </div>

@@ -13,7 +13,7 @@ export type NewOrderInput = {
   address: string;
   notes: string;
   paymentMethod: PaymentMethod;
-  cart: { productId: string; quantity: number }[];
+  cart: { productId: string; variantId?: string; quantity: number }[];
 };
 
 /** Los datos de un pedido listos para guardar (sin número ni fechas: los pone el repo). */

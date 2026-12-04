@@ -6,6 +6,15 @@ export type Category = {
   sort: number; // orden en el que se muestran
 };
 
+/** Una opción de un producto (ej. "Negro"). Cada una puede tener precio, stock y foto propios. */
+export type Variant = {
+  id: string; // estable: los pedidos lo guardan (no cambia si renombrás la opción)
+  name: string; // "Negro", "500 g"
+  price: number | null; // null = usa el precio del producto
+  stock: number | null; // null = no controlo el stock de esta opción
+  photo: number | null; // posición de la foto del producto (0 = principal); null = sin foto propia
+};
+
 export type Product = {
   id: string;
   slug: string; // /productos/mate-imperial
@@ -18,6 +27,8 @@ export type Product = {
   stock: number | null; // null = no controlo stock
   featured: boolean; // aparece primero
   active: boolean; // false = oculto en el catálogo
+  variantLabel: string; // "Color", "Tamaño": cómo se llama la elección (solo si hay variantes)
+  variants: Variant[]; // [] = producto sin variantes. Con variantes, el stock y (si lo tienen) el precio son de cada una
 };
 
 /** Fotos por producto: la 1ª (principal) va en el producto; las otras, en productImages/{id}. */
@@ -75,6 +86,8 @@ export type OrderItem = {
   category: string; // si después editás el producto, el pedido no cambia
   unitPrice: number | null; // null = precio a consultar (se completa con EDITAR PRECIOS)
   quantity: number;
+  variantId?: string; // opción elegida (los pedidos viejos y los productos sin variantes no la tienen)
+  variant?: string; // nombre de la opción en ese momento: "Negro"
 };
 
 export type Order = {
@@ -108,4 +121,9 @@ export type CartItem = {
   category: string;
   image: string | null;
   quantity: number;
+  variantId: string; // "" = producto sin variantes
+  variant: string; // nombre de la opción, para mostrar
 };
+
+/** Clave de una línea del carrito: el mismo producto en dos variantes son dos líneas. */
+export const lineKey = (i: { productId: string; variantId?: string }) => `${i.productId}|${i.variantId ?? ""}`;

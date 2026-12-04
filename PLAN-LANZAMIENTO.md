@@ -26,7 +26,7 @@ En el panel, que crear un producto desde el teléfono sea lo más rápido posibl
 - Al guardar, opción **"Guardar y cargar otro"** que deja el rubro elegido.
 - En la tienda: galería en la ficha que se desliza con el dedo, con puntitos; las tarjetas muestran solo la primera foto.
 
-## [ ] Paso 2 · Variantes
+## [x] Paso 2 · Variantes
 
 Un producto puede tener variantes (por ejemplo "Color: Negro / Marrón / Natural" o "Tamaño: 500 g / 1 kg"), cada una con
 precio opcional (si no, usa el del producto), stock propio y foto opcional.

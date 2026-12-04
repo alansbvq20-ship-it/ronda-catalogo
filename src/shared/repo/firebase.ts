@@ -24,7 +24,8 @@ import {
   writeBatch,
   type DocumentSnapshot,
 } from "firebase/firestore";
-import { neededByProduct, repriceOrder, stockDeltas, stockDirection, stockShortage } from "../order-logic";
+import { repriceOrder, stockDirection, stockLineDeltas } from "../order-logic";
+import { adjustStock, normalizeVariants, stockLinesByProduct, stockUpdate, type StockLine } from "../variants";
 import { seedCategories, seedProducts, seedSettings } from "../seed";
 import type { Category, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
@@ -92,6 +93,8 @@ function toProduct(snap: DocumentSnapshot): Product {
     stock: d.stock ?? null,
     featured: Boolean(d.featured),
     active: Boolean(d.active),
+    variantLabel: d.variantLabel ?? "",
+    variants: normalizeVariants(d.variants),
   };
 }
 
@@ -186,7 +189,7 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
         // Transacción: lee el contador y el stock, sube el contador en 1, descuenta el stock y crea el pedido
         // con ese número. Todo junto o nada: si no alcanza el stock, no se crea el pedido.
         // Si dos clientes piden al mismo tiempo, Firestore reintenta y no se repiten números ni se vende de más.
-        const needs = draft.stockApplied ? neededByProduct(draft.items) : new Map<string, number>();
+        const needs = draft.stockApplied ? stockLinesByProduct(draft.items) : new Map<string, StockLine[]>();
         const number = await runTransaction(db, async (tx) => {
           const counter = await tx.get(counterRef);
           if (!counter.exists()) throw new Error("La tienda todavía no está configurada.");
@@ -194,23 +197,24 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
 
           // Primero todas las lecturas…
           const lines = await Promise.all(
-            [...needs].map(async ([productId, quantity]) => {
+            [...needs].map(async ([productId, stockLines]) => {
               const name = draft.items.find((i) => i.productId === productId)?.name ?? "un producto";
               const ref = doc(productsCol, productId);
               const snap = await tx.get(ref).catch(() => null); // oculto = el visitante no tiene permiso para leerlo
               if (!snap?.exists() || (draft.source === "catalogo" && snap.data().active !== true)) {
                 throw new Error(`"${name}" ya no está disponible. Sacalo del carrito para continuar.`);
               }
-              const stock = typeof snap.data().stock === "number" ? (snap.data().stock as number) : null;
-              const shortage = stockShortage(name, stock, quantity);
-              if (shortage) throw new Error(shortage);
-              return { ref, stock, quantity };
+              const product = toProduct(snap);
+              const result = adjustStock(product, stockLines);
+              if ("error" in result) throw new Error(result.error);
+              return { ref, product, result };
             }),
           );
 
-          // …y después las escrituras. Del producto solo se toca "stock" (las reglas no permiten otra cosa).
-          for (const { ref, stock, quantity } of lines) {
-            if (stock !== null) tx.update(ref, { stock: stock - quantity });
+          // …y después las escrituras. Del producto solo se toca "stock" (o "variants" si tiene variantes):
+          // las reglas no permiten otra cosa.
+          for (const { ref, product, result } of lines) {
+            if (result.changed) tx.update(ref, stockUpdate(product, result));
           }
           tx.update(counterRef, { next: next + 1 });
           tx.set(doc(ordersCol, String(next)), {
@@ -312,16 +316,15 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
 
           if (dir !== 0) {
             // En una transacción, primero todas las lecturas y después las escrituras.
-            const refs = order.items.map((i) => doc(productsCol, i.productId));
-            const products = await Promise.all(refs.map((r) => tx.get(r)));
-            products.forEach((p, index) => {
-              const stock = p.exists() ? p.data().stock : null;
-              if (typeof stock === "number") {
-                tx.update(refs[index], {
-                  stock: Math.max(0, stock + dir * order.items[index].quantity),
-                  updatedAt: serverTimestamp(),
-                });
-              }
+            // dir -1 = reservar (sumar al pedido); +1 = devolver. Un producto con varias líneas se ajusta una sola vez.
+            const groups = [...stockLinesByProduct(order.items, dir === -1 ? 1 : -1)];
+            const snaps = await Promise.all(groups.map(([productId]) => tx.get(doc(productsCol, productId))));
+            snaps.forEach((p, index) => {
+              if (!p.exists()) return;
+              const product = toProduct(p);
+              const result = adjustStock(product, groups[index][1], { lenient: true });
+              if ("error" in result || !result.changed) return;
+              tx.update(p.ref, { ...stockUpdate(product, result), updatedAt: serverTimestamp() });
             });
           }
 
@@ -359,18 +362,16 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
           if ("error" in result) throw new Error(result.error);
 
           // Si cambian cantidades y el pedido retiene stock, se ajusta la diferencia (primero lecturas, después escrituras).
-          const deltas = quantities && order.stockApplied ? stockDeltas(order.items, quantities) : [];
-          const refs = deltas.map((d) => doc(productsCol, d.productId));
-          const products = await Promise.all(refs.map((r) => tx.get(r)));
+          const deltas = quantities && order.stockApplied ? stockLineDeltas(order.items, quantities) : [];
+          const snaps = await Promise.all(deltas.map((d) => tx.get(doc(productsCol, d.productId))));
           const updates = deltas.flatMap((d, n) => {
-            const stock = products[n].exists() ? products[n].data()?.stock : null;
-            if (typeof stock !== "number") return [];
-            const name = order.items.find((i) => i.productId === d.productId)?.name ?? "un producto";
-            const shortage = d.delta > 0 ? stockShortage(name, stock, d.delta) : null;
-            if (shortage) throw new Error(shortage);
-            return [{ ref: refs[n], stock: stock - d.delta }];
+            if (!snaps[n].exists()) return [];
+            const product = toProduct(snaps[n]);
+            const result = adjustStock(product, d.lines);
+            if ("error" in result) throw new Error(result.error);
+            return result.changed ? [{ ref: snaps[n].ref, data: stockUpdate(product, result) }] : [];
           });
-          for (const u of updates) tx.update(u.ref, { stock: u.stock, updatedAt: serverTimestamp() });
+          for (const u of updates) tx.update(u.ref, { ...u.data, updatedAt: serverTimestamp() });
           tx.update(orderRef, { ...result, updatedAt: serverTimestamp() });
         });
       } catch (error) {

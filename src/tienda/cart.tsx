@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
-import type { CartItem } from "../shared/types";
+import { lineKey, type CartItem } from "../shared/types";
+import { findVariant, hasVariants, stockOf, unitPriceOf } from "../shared/variants";
 import { useCatalog } from "./catalog";
 
 // El carrito vive en el navegador (localStorage). No necesita base de datos
@@ -20,7 +21,9 @@ const listeners = new Set<() => void>();
 function read(): CartItem[] {
   if (current === null) {
     try {
-      current = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+      // Los carritos guardados antes de las variantes no tienen variantId: se leen como "sin variante".
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as CartItem[];
+      current = saved.map((i) => ({ ...i, variantId: i.variantId ?? "", variant: i.variant ?? "" }));
     } catch {
       current = []; // modo incógnito o datos corruptos: arrancamos vacío
     }
@@ -56,15 +59,15 @@ const noop = () => () => {};
 // ---------- Contexto de React ----------
 type CartContextValue = {
   items: CartItem[]; // con precio y nombre al día (los del catálogo en vivo)
-  /** Problemas de cada producto del carrito (clave = productId): "Este producto se agotó", etc. Vacío = todo bien. */
+  /** Problemas de cada línea del carrito (clave = lineKey: producto + variante): "Este producto se agotó", etc. Vacío = todo bien. */
   issues: Record<string, string>;
   ready: boolean; // false durante el render del servidor (ahí no hay localStorage)
   count: number;
   subtotal: number; // suma de los productos con precio
   hasPriceToConfirm: boolean; // hay productos "a consultar": el total es parcial
   add: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
-  setQuantity: (productId: string, quantity: number) => void;
-  remove: (productId: string) => void;
+  setQuantity: (key: string, quantity: number) => void;
+  remove: (key: string) => void;
   clear: () => void;
 };
 
@@ -81,10 +84,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const issues: Record<string, string> = {};
     const items = stored.map((i) => {
       const p = products.find((x) => x.id === i.productId);
-      if (!p) issues[i.productId] = "Este producto ya no está disponible.";
-      else if (p.stock === 0) issues[i.productId] = "Este producto se agotó.";
-      else if (p.stock !== null && i.quantity > p.stock) issues[i.productId] = `Solo quedan ${p.stock}. Bajá la cantidad.`;
-      return p ? { ...i, price: p.price, name: p.name, slug: p.slug } : i;
+      const key = lineKey(i);
+      if (!p) issues[key] = "Este producto ya no está disponible.";
+      else if (hasVariants(p) && !findVariant(p, i.variantId)) issues[key] = "Esta opción ya no está disponible.";
+      else {
+        const stock = stockOf(p, i.variantId);
+        if (stock === 0) issues[key] = "Este producto se agotó.";
+        else if (stock !== null && i.quantity > stock) issues[key] = `Solo quedan ${stock}. Bajá la cantidad.`;
+      }
+      const variant = p ? findVariant(p, i.variantId) : undefined;
+      return p ? { ...i, price: unitPriceOf(p, i.variantId), name: p.name, slug: p.slug, variant: variant?.name ?? i.variant } : i;
     });
     return { items, issues };
   }, [stored, products]);
@@ -102,16 +111,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         // Aviso para mostrar el cartelito "Agregaste…" (lo escucha el layout)
         window.dispatchEvent(new CustomEvent("ronda-added", { detail: item.name }));
         const prev = read();
-        const found = prev.find((i) => i.productId === item.productId);
+        const found = prev.find((i) => lineKey(i) === lineKey(item));
         write(
           found
-            ? prev.map((i) => (i.productId === item.productId ? { ...i, quantity: clamp(i.quantity + quantity) } : i))
+            ? prev.map((i) => (lineKey(i) === lineKey(item) ? { ...i, quantity: clamp(i.quantity + quantity) } : i))
             : [...prev, { ...item, quantity: clamp(quantity) }],
         );
       },
-      setQuantity: (productId, quantity) =>
-        write(read().map((i) => (i.productId === productId ? { ...i, quantity: clamp(quantity) } : i))),
-      remove: (productId) => write(read().filter((i) => i.productId !== productId)),
+      setQuantity: (key, quantity) => write(read().map((i) => (lineKey(i) === key ? { ...i, quantity: clamp(quantity) } : i))),
+      remove: (key) => write(read().filter((i) => lineKey(i) !== key)),
       clear: () => write([]),
     };
   }, [items, issues, ready]);

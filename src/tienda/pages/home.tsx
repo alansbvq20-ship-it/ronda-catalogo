@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { Product } from "../../shared/types";
+import { isSoldOut } from "../../shared/variants";
 import { useCatalog } from "../catalog";
 import { Hero } from "../hero";
 import { SearchIcon } from "../icons";
@@ -20,7 +21,7 @@ export function HomePage() {
     const text = search.trim().toLowerCase();
     const matches = products
       .filter((p) => !text || p.name.toLowerCase().includes(text) || p.description?.toLowerCase().includes(text))
-      .sort((a, b) => Number(b.featured) - Number(a.featured) || Number(a.stock === 0) - Number(b.stock === 0));
+      .sort((a, b) => Number(b.featured) - Number(a.featured) || Number(isSoldOut(a)) - Number(isSoldOut(b)));
     const known = new Set(categories.map((c) => c.slug));
     const list: Section[] = categories.map((c) => ({
       slug: c.slug,

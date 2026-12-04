@@ -5,6 +5,7 @@ import { formatARS } from "../../shared/format";
 import { directionsUrl, formatArPhone, hasPriceToConfirm, lineTotal, normalizeArPhone, whatsappUrl } from "../../shared/order-logic";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
+import { itemLabel } from "../../shared/variants";
 import {
   ORDER_STATUSES,
   PAYMENT_LABEL,
@@ -203,7 +204,7 @@ export function OrderPage() {
           {order.items.map((i, index) => (
             <li key={index} className="flex justify-between gap-3 py-2 text-sm">
               <span>
-                <span className="font-medium">{i.quantity} ×</span> {i.name}
+                <span className="font-medium">{i.quantity} ×</span> {itemLabel(i)}
                 <span className="block text-xs text-crema/60">{i.unitPrice === null ? "precio a consultar" : `${formatARS(i.unitPrice)} c/u`}</span>
               </span>
               <span className={i.unitPrice === null ? "text-calabaza-400" : "tabular-nums"}>{i.unitPrice === null ? "a consultar" : formatARS(lineTotal(i))}</span>

@@ -5,6 +5,7 @@ import { ProductImage } from "../../shared/product-image";
 import { repo } from "../../shared/repo";
 import type { Product } from "../../shared/types";
 import { useAsync } from "../../shared/use-async";
+import { priceFrom, totalStock } from "../../shared/variants";
 import { CategoriesManager } from "../categories";
 import { Card, PageTitle, inputClass } from "../ui";
 
@@ -125,16 +126,17 @@ export function ProductsPage() {
                           <p className="truncate font-medium">{p.name}</p>
                           {p.subtitle && <p className="truncate text-sm text-crema/75">{p.subtitle}</p>}
                           <p className="text-xs text-crema/70">
-                            {[!p.active && "oculto", p.featured && "destacado"].filter(Boolean).join(" · ")}
+                            {[!p.active && "oculto", p.featured && "destacado", p.variants.length > 0 && `${p.variants.length} ${p.variantLabel ? p.variantLabel.toLowerCase() : "variantes"}`].filter(Boolean).join(" · ")}
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className={`font-semibold tabular-nums ${p.price === null ? "text-calabaza-400" : ""}`}>
-                            {formatPrice(p.price)}
+                          <p className={`font-semibold tabular-nums ${priceFrom(p).price === null ? "text-calabaza-400" : ""}`}>
+                            {priceFrom(p).varies && <span className="mr-1 text-[11px] font-normal text-crema/70">desde</span>}
+                            {formatPrice(priceFrom(p).price)}
                           </p>
-                          {p.stock !== null && (
-                            <p className={`text-xs ${p.stock === 0 ? "font-medium text-red-300" : p.stock <= 3 ? "text-calabaza-400" : "text-crema/70"}`}>
-                              Stock {p.stock}
+                          {totalStock(p) !== null && (
+                            <p className={`text-xs ${totalStock(p) === 0 ? "font-medium text-red-300" : totalStock(p)! <= 3 ? "text-calabaza-400" : "text-crema/70"}`}>
+                              Stock {totalStock(p)}
                             </p>
                           )}
                         </div>

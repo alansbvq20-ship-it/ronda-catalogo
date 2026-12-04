@@ -6,7 +6,7 @@ import { PhoneField } from "../../shared/phone-field";
 import { ProductImage } from "../../shared/product-image";
 import { repo } from "../../shared/repo";
 import { useStoreStatus } from "../../shared/use-store-status";
-import { PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
+import { lineKey, PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
 import { useCart } from "../cart";
 import { useCatalog } from "../catalog";
 import { Stepper } from "../product-card";
@@ -102,7 +102,7 @@ export function CartPage() {
           address: text("address"),
           notes: text("notes"),
           paymentMethod: payment,
-          cart: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          cart: items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })),
         },
         products,
         fresh,
@@ -135,27 +135,28 @@ export function CartPage() {
         {/* Productos */}
         <ul className="h-fit min-w-0 divide-y divide-oro/15 border border-oro/20 bg-panel">
           {items.map((item) => (
-            <li key={item.productId} className="flex items-center gap-3 p-3">
+            <li key={lineKey(item)} className="flex items-center gap-3 p-3">
               <Link to={`/p/${item.slug}`} className="w-16 shrink-0 overflow-hidden border border-oro/25">
                 <ProductImage name={item.name} category={item.category} image={item.image} className="aspect-square w-full" />
               </Link>
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 break-words font-display text-lg font-semibold leading-tight">{item.name}</p>
+                {item.variant && <p className="text-sm font-medium text-oro/90">{item.variant}</p>}
                 <p className="text-sm text-crema/75">{formatPrice(item.price)}</p>
-                {issues[item.productId] && (
+                {issues[lineKey(item)] && (
                   <p role="alert" className="mt-0.5 text-sm font-semibold text-calabaza-400">
-                    {issues[item.productId]}
+                    {issues[lineKey(item)]}
                   </p>
                 )}
-                <button onClick={() => remove(item.productId)} className="-ml-1 py-2.5 pl-1 pr-3 text-xs uppercase tracking-[0.15em] text-crema/70 underline-offset-4 hover:text-oro hover:underline">
+                <button onClick={() => remove(lineKey(item))} className="-ml-1 py-2.5 pl-1 pr-3 text-xs uppercase tracking-[0.15em] text-crema/70 underline-offset-4 hover:text-oro hover:underline">
                   Quitar
                 </button>
               </div>
               <Stepper
                 quantity={item.quantity}
                 name={item.name}
-                onMinus={() => setQuantity(item.productId, item.quantity - 1)}
-                onPlus={() => setQuantity(item.productId, item.quantity + 1)}
+                onMinus={() => setQuantity(lineKey(item), item.quantity - 1)}
+                onPlus={() => setQuantity(lineKey(item), item.quantity + 1)}
                 minusDisabled={item.quantity <= 1}
               />
             </li>

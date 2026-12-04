@@ -4,7 +4,8 @@
 // tienda aparece en el panel (abrilos en dos pestañas).
 
 import { seedCategories, seedProducts, seedSettings } from "../seed";
-import { neededByProduct, repriceOrder, stockDeltas, stockDirection, stockShortage } from "../order-logic";
+import { repriceOrder, stockDirection, stockLineDeltas } from "../order-logic";
+import { adjustStock, normalizeVariants, stockLinesByProduct } from "../variants";
 import { storeStatus } from "../store-hours";
 import type { Category, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
@@ -39,6 +40,7 @@ function load(): Db {
       const db = JSON.parse(raw) as Db;
       db.settings = { ...seedSettings, ...db.settings }; // completa campos nuevos
       db.orders = db.orders.map((o) => ({ ...o, source: o.source ?? "catalogo" })); // pedidos viejos
+      db.products = db.products.map((p) => ({ ...p, variantLabel: p.variantLabel ?? "", variants: normalizeVariants(p.variants) })); // productos viejos
       return db;
     }
   } catch {
@@ -115,19 +117,19 @@ export function createDemoRepo(): Repo {
       if (draft.source !== "particular" && !storeStatus(db.settings).open) throw new Error("La tienda no está tomando pedidos.");
       // Reserva de stock: se verifica todo antes de descontar, así que si falla no se toca nada.
       if (draft.stockApplied) {
-        const needs = neededByProduct(draft.items);
-        for (const [productId, quantity] of needs) {
+        const results = [...stockLinesByProduct(draft.items)].map(([productId, lines]) => {
           const product = db.products.find((p) => p.id === productId);
           const name = draft.items.find((i) => i.productId === productId)?.name ?? "un producto";
           if (!product || (draft.source !== "particular" && !product.active)) {
             throw new Error(`"${name}" ya no está disponible. Sacalo del carrito para continuar.`);
           }
-          const shortage = stockShortage(name, product.stock, quantity);
-          if (shortage) throw new Error(shortage);
-        }
-        for (const [productId, quantity] of needs) {
-          const product = db.products.find((p) => p.id === productId)!;
-          if (product.stock !== null) product.stock -= quantity;
+          const result = adjustStock(product, lines);
+          if ("error" in result) throw new Error(result.error);
+          return { product, result };
+        });
+        for (const { product, result } of results) {
+          product.stock = result.stock;
+          product.variants = result.variants;
         }
       }
       const order: Order = {
@@ -188,9 +190,13 @@ export function createDemoRepo(): Repo {
       if (!order) throw new Error("Pedido inexistente");
       const dir = stockDirection(order.stockApplied, status);
       if (dir !== 0) {
-        for (const item of order.items) {
-          const product = db.products.find((p) => p.id === item.productId);
-          if (product && product.stock !== null) product.stock = Math.max(0, product.stock + dir * item.quantity);
+        for (const [productId, lines] of stockLinesByProduct(order.items, dir === -1 ? 1 : -1)) {
+          const product = db.products.find((p) => p.id === productId);
+          const result = product && adjustStock(product, lines, { lenient: true });
+          if (product && result && !("error" in result)) {
+            product.stock = result.stock;
+            product.variants = result.variants;
+          }
         }
         order.stockApplied = dir === -1;
       }
@@ -205,16 +211,16 @@ export function createDemoRepo(): Repo {
       const result = repriceOrder(order, unitPrices, shipping, quantities);
       if ("error" in result) throw new Error(result.error);
       if (quantities && order.stockApplied) {
-        const deltas = stockDeltas(order.items, quantities);
-        for (const { productId, delta } of deltas) {
+        const results = stockLineDeltas(order.items, quantities).flatMap(({ productId, lines }) => {
           const product = db.products.find((p) => p.id === productId);
-          const name = order.items.find((i) => i.productId === productId)?.name ?? "un producto";
-          const shortage = delta > 0 && product ? stockShortage(name, product.stock, delta) : null;
-          if (shortage) throw new Error(shortage);
-        }
-        for (const { productId, delta } of deltas) {
-          const product = db.products.find((p) => p.id === productId);
-          if (product && product.stock !== null) product.stock -= delta;
+          if (!product) return [];
+          const result = adjustStock(product, lines);
+          if ("error" in result) throw new Error(result.error);
+          return [{ product, result }];
+        });
+        for (const { product, result } of results) {
+          product.stock = result.stock;
+          product.variants = result.variants;
         }
       }
       Object.assign(order, result, { updatedAt: now() });

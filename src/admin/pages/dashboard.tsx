@@ -14,6 +14,7 @@ import {
   type Split,
 } from "../../shared/report";
 import type { Category, Order } from "../../shared/types";
+import { totalStock } from "../../shared/variants";
 import { Card, PageTitle, inputClass } from "../ui";
 
 // Pestaña VENTAS. Todo el cálculo está en src/shared/report.ts (con pruebas).
@@ -73,7 +74,7 @@ export function DashboardPage() {
     ]).then(
       ([orders, products, categories]) => {
         if (!alive) return;
-        setLoaded({ key, orders, products: products.map((p) => ({ id: p.id, stock: p.stock })), categories, at: new Date() });
+        setLoaded({ key, orders, products: products.map((p) => ({ id: p.id, stock: totalStock(p) })), categories, at: new Date() });
         setError(null);
       },
       (e: Error) => alive && setError(e.message),

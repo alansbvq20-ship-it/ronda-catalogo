@@ -18,7 +18,7 @@ import {
   prepareOrder,
   prepareParticularOrder,
   repriceOrder,
-  stockDeltas,
+  stockLineDeltas,
   stockDirection,
   stockShortage,
   takesStock,
@@ -28,7 +28,8 @@ import {
 } from "./order-logic";
 import { formatPrice } from "./format";
 import { seedProducts, seedSettings } from "./seed";
-import type { Order } from "./types";
+import type { Order, Product } from "./types";
+import { adjustStock, isSoldOut, priceFrom, totalStock, unitPriceOf } from "./variants";
 
 const settings = { ...seedSettings, deliveryCost: 6500, freeDeliveryFrom: 60000 };
 const mate = seedProducts.find((p) => p.slug === "mate-camionero")!; // $45.000, stock 10
@@ -116,8 +117,19 @@ describe("stock", () => {
 
   it("al editar cantidades se ajusta solo la diferencia", () => {
     const items = [{ productId: "a", quantity: 2 }, { productId: "b", quantity: 1 }, { productId: "c", quantity: 4 }];
-    expect(stockDeltas(items, [5, 1, 3])).toEqual([{ productId: "a", delta: 3 }, { productId: "c", delta: -1 }]);
-    expect(stockDeltas(items, [2, 1, 4])).toEqual([]);
+    expect(stockLineDeltas(items, [5, 1, 3])).toEqual([
+      { productId: "a", lines: [{ variantId: "", delta: 3 }] },
+      { productId: "c", lines: [{ variantId: "", delta: -1 }] },
+    ]);
+    expect(stockLineDeltas(items, [2, 1, 4])).toEqual([]);
+  });
+
+  it("al editar cantidades de un pedido con variantes, el ajuste es por variante", () => {
+    const items = [
+      { productId: "a", variantId: "negro", quantity: 2 },
+      { productId: "a", variantId: "marron", quantity: 1 },
+    ];
+    expect(stockLineDeltas(items, [3, 1])).toEqual([{ productId: "a", lines: [{ variantId: "negro", delta: 1 }] }]);
   });
 
   it("repriceOrder cambia cantidades y recalcula el total; rechaza cantidades inválidas", () => {
@@ -500,5 +512,77 @@ describe("celular argentino", () => {
   it("los teléfonos viejos guardados con otro formato siguen sirviendo para escribirles", () => {
     expect(normalizeArPhone("11 5555-1234")).toBe("5491155551234");
     expect(normalizeArPhone("5491155551234")).toBe("5491155551234");
+  });
+});
+
+// ---------- Variantes ----------
+
+const remera: Product = {
+  ...mate,
+  id: "remera",
+  slug: "remera",
+  name: "Mate de cuero",
+  price: 10000,
+  stock: null,
+  variantLabel: "Color",
+  variants: [
+    { id: "negro", name: "Negro", price: null, stock: 3, photo: null },
+    { id: "marron", name: "Marrón", price: 12000, stock: 0, photo: 1 },
+  ],
+};
+const catalogo = [...seedProducts, remera];
+
+describe("variantes", () => {
+  it("el precio es el de la variante si lo tiene, y si no el del producto", () => {
+    expect(unitPriceOf(remera, "negro")).toBe(10000);
+    expect(unitPriceOf(remera, "marron")).toBe(12000);
+    expect(unitPriceOf(mate, "")).toBe(mate.price);
+    expect(priceFrom(remera)).toEqual({ price: 10000, varies: true });
+  });
+
+  it("el stock total suma las variantes; agotado solo si todas están en 0", () => {
+    expect(totalStock(remera)).toBe(3);
+    expect(isSoldOut(remera)).toBe(false);
+    expect(isSoldOut({ stock: null, variants: [{ ...remera.variants[1] }] })).toBe(true);
+    expect(totalStock({ stock: null, variants: [{ ...remera.variants[0], stock: null }, remera.variants[1]] })).toBeNull();
+  });
+
+  it("el pedido guarda la variante, usa su precio y el WhatsApp la nombra", () => {
+    const r = prepareOrder({ ...base, cart: [{ productId: "remera", variantId: "negro", quantity: 2 }] }, catalogo, settings);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.draft.items[0]).toMatchObject({ variantId: "negro", variant: "Negro", unitPrice: 10000, quantity: 2 });
+    const order = { ...r.draft, id: "1", number: 1001, createdAt: "", updatedAt: "" };
+    expect(whatsappOrderText(order, settings)).toContain("2 × Mate de cuero (Negro)");
+  });
+
+  it("exige elegir variante y respeta el stock de CADA variante", () => {
+    expect(prepareOrder({ ...base, cart: [{ productId: "remera", quantity: 1 }] }, catalogo, settings)).toHaveProperty("error");
+    expect(prepareOrder({ ...base, cart: [{ productId: "remera", variantId: "inexistente", quantity: 1 }] }, catalogo, settings)).toHaveProperty("error");
+    expect(prepareOrder({ ...base, cart: [{ productId: "remera", variantId: "negro", quantity: 4 }] }, catalogo, settings)).toHaveProperty("error");
+    const sin = prepareOrder({ ...base, cart: [{ productId: "remera", variantId: "marron", quantity: 1 }] }, catalogo, settings);
+    expect(sin).toHaveProperty("error");
+    expect("error" in sin && sin.error).toContain("Mate de cuero (Marrón)");
+  });
+
+  it("un producto sin variantes no acepta una variante inventada", () => {
+    expect(prepareOrder({ ...base, cart: [{ productId: yerba.id, variantId: "x", quantity: 1 }] }, seedProducts, settings)).toHaveProperty("error");
+  });
+
+  it("adjustStock reserva y devuelve por variante, sin tocar las demás", () => {
+    const r = adjustStock(remera, [{ variantId: "negro", delta: 2 }]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.variants.map((v) => v.stock)).toEqual([1, 0]);
+    expect(adjustStock(remera, [{ variantId: "negro", delta: 4 }])).toHaveProperty("error");
+    const back = adjustStock(remera, [{ variantId: "marron", delta: -2 }]);
+    if ("error" in back) throw new Error(back.error);
+    expect(back.variants.map((v) => v.stock)).toEqual([3, 2]);
+    expect(remera.variants[0].stock).toBe(3); // no modifica el producto original
+  });
+
+  it("adjustStock en un producto sin variantes usa el stock del producto", () => {
+    const r = adjustStock(mate, [{ variantId: "", delta: 3 }]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.stock).toBe((mate.stock ?? 0) - 3);
+    expect(adjustStock({ ...mate, stock: null }, [{ variantId: "", delta: 99 }])).toMatchObject({ changed: false });
   });
 });

@@ -4,12 +4,13 @@ import { formatARS, formatPrice } from "../../shared/format";
 import { deliveryCost, prepareParticularOrder } from "../../shared/order-logic";
 import { repo } from "../../shared/repo";
 import { useAsync } from "../../shared/use-async";
-import { PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
+import { lineKey, PAYMENT_LABEL, PAYMENT_METHODS, type Delivery, type PaymentMethod } from "../../shared/types";
+import { hasVariants, stockOf, totalStock, unitPriceOf } from "../../shared/variants";
 import { useAdminData } from "../orders-context";
 import { PhoneField } from "../../shared/phone-field";
 import { Card, PageTitle } from "../ui";
 
-type Line = { productId: string; quantity: number; unitPrice: string };
+type Line = { productId: string; variantId: string; quantity: number; unitPrice: string };
 
 /** Formulario para cargar a mano un pedido particular (Instagram, en persona…). */
 export function NewOrderPage() {
@@ -39,11 +40,12 @@ export function NewOrderPage() {
 
   const addProduct = (id: string) => {
     const product = byId(id);
-    if (!product || lines.some((l) => l.productId === id)) return;
-    setLines((all) => [...all, { productId: id, quantity: 1, unitPrice: product.price === null ? "" : String(product.price) }]);
+    if (!product || (!hasVariants(product) && lines.some((l) => l.productId === id))) return;
+    // Con variantes se elige la opción en la línea (el mismo producto puede ir en dos opciones distintas).
+    setLines((all) => [...all, { productId: id, variantId: "", quantity: 1, unitPrice: product.price === null || hasVariants(product) ? "" : String(product.price) }]);
   };
-  const patchLine = (id: string, patch: Partial<Line>) =>
-    setLines((all) => all.map((l) => (l.productId === id ? { ...l, ...patch } : l)));
+  const patchLine = (key: string, patch: Partial<Line>) =>
+    setLines((all) => all.map((l) => (lineKey(l) === key ? { ...l, ...patch } : l)));
 
   async function submit() {
     if (!settings) return;
@@ -59,6 +61,7 @@ export function NewOrderPage() {
         paymentMethod,
         cart: lines.map((l) => ({
           productId: l.productId,
+          variantId: l.variantId,
           quantity: l.quantity,
           unitPrice: l.unitPrice.trim() === "" ? null : Number(l.unitPrice), // vacío = a consultar
         })),
@@ -173,11 +176,11 @@ export function NewOrderPage() {
             >
               <option value="">{products.loading ? "Cargando…" : "Elegí un producto…"}</option>
               {all
-                .filter((p) => !lines.some((l) => l.productId === p.id))
+                .filter((p) => hasVariants(p) || !lines.some((l) => l.productId === p.id))
                 .map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} · {formatPrice(p.price)}
-                    {p.stock !== null ? ` · stock ${p.stock}` : ""}
+                    {totalStock(p) !== null ? ` · stock ${totalStock(p)}` : ""}
                     {p.active ? "" : " · oculto"}
                   </option>
                 ))}
@@ -191,25 +194,47 @@ export function NewOrderPage() {
               {lines.map((l) => {
                 const product = byId(l.productId);
                 return (
-                  <li key={l.productId} className="grid gap-2 border border-oro/25 p-3">
+                  <li key={lineKey(l)} className="grid gap-2 border border-oro/25 p-3">
                     <div className="flex items-start justify-between gap-3">
                       <p className="min-w-0 font-semibold leading-tight">{product?.name ?? "Producto"}</p>
                       <button
                         type="button"
-                        onClick={() => setLines((all) => all.filter((x) => x.productId !== l.productId))}
+                        onClick={() => setLines((all) => all.filter((x) => lineKey(x) !== lineKey(l)))}
                         aria-label={`Quitar ${product?.name ?? "producto"}`}
                         className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center text-2xl leading-none text-crema/80"
                       >
                         ×
                       </button>
                     </div>
+                    {product && hasVariants(product) && (
+                      <label className="grid gap-1 text-sm">
+                        <span className="text-crema/70">{product.variantLabel || "Opción"}</span>
+                        <select
+                          value={l.variantId}
+                          onChange={(e) => {
+                            if (lines.some((x) => lineKey(x) === lineKey({ productId: l.productId, variantId: e.target.value }))) return; // ya está en el pedido
+                            const price = unitPriceOf(product, e.target.value);
+                            patchLine(lineKey(l), { variantId: e.target.value, unitPrice: price === null ? "" : String(price) });
+                          }}
+                          className="campo"
+                        >
+                          <option value="">Elegí una opción…</option>
+                          {product.variants.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name} · {formatPrice(unitPriceOf(product, v.id))}
+                              {v.stock !== null ? ` · stock ${v.stock}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="inline-flex items-center border border-oro">
                         <button
                           type="button"
                           className="grid h-11 w-11 place-items-center text-xl text-oro disabled:opacity-35"
                           disabled={l.quantity <= 1}
-                          onClick={() => patchLine(l.productId, { quantity: l.quantity - 1 })}
+                          onClick={() => patchLine(lineKey(l), { quantity: l.quantity - 1 })}
                           aria-label="Restar uno"
                         >
                           −
@@ -218,8 +243,8 @@ export function NewOrderPage() {
                         <button
                           type="button"
                           className="grid h-11 w-11 place-items-center text-xl text-oro disabled:opacity-35"
-                          disabled={product?.stock != null && l.quantity >= product.stock}
-                          onClick={() => patchLine(l.productId, { quantity: l.quantity + 1 })}
+                          disabled={product != null && stockOf(product, l.variantId) !== null && l.quantity >= (stockOf(product, l.variantId) ?? 0)}
+                          onClick={() => patchLine(lineKey(l), { quantity: l.quantity + 1 })}
                           aria-label="Sumar uno"
                         >
                           +
@@ -234,7 +259,7 @@ export function NewOrderPage() {
                           step={1}
                           placeholder="a consultar"
                           value={l.unitPrice}
-                          onChange={(e) => patchLine(l.productId, { unitPrice: e.target.value })}
+                          onChange={(e) => patchLine(lineKey(l), { unitPrice: e.target.value })}
                           className="campo min-w-0 text-right tabular-nums"
                         />
                       </label>

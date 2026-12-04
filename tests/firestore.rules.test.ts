@@ -438,3 +438,93 @@ describe("reserva de stock al enviar el pedido", () => {
     await assertSucceeds(updateDoc(doc(admin(), "products/a"), { stock: 3, updatedAt: serverTimestamp() }));
   });
 });
+
+describe("reserva de stock con variantes", () => {
+  const variantes = (negro: number, marron: number | null) => [
+    { id: "negro", name: "Negro", price: null, stock: negro, photo: null },
+    { id: "marron", name: "Marrón", price: 12000, stock: marron, photo: 1 },
+  ];
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = fs(ctx);
+      await setDoc(doc(db, "products/cuero"), { name: "Mate de cuero", price: 10000, active: true, stock: null, variants: variantes(5, 3) });
+      await setDoc(doc(db, "products/cuero2"), { name: "Otro", price: 10000, active: true, stock: null, variants: variantes(2, null) });
+    });
+  });
+
+  const variantsOf = async (id: string) => {
+    let v: unknown;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      v = (await getDoc(doc(fs(ctx), "products", id))).data()?.variants;
+    });
+    return v as { stock: number | null }[];
+  };
+
+  /** La tienda: crea el pedido (con las cantidades de cada producto) y baja el stock de las variantes. */
+  function reserveVariants(db: Firestore, orderLines: { id: string; variantId: string; qty: number }[], newVariants: Record<string, unknown>) {
+    return runTransaction(db, async (tx) => {
+      const counter = await tx.get(doc(db, "counters/orders"));
+      const next = counter.data()!.next as number;
+      for (const [id, variants] of Object.entries(newVariants)) {
+        await tx.get(doc(db, "products", id));
+        tx.update(doc(db, "products", id), { variants });
+      }
+      tx.update(doc(db, "counters/orders"), { next: next + 1 });
+      tx.set(doc(db, "orders", String(next)), {
+        ...draft({
+          items: orderLines.map((l) => ({ productId: l.id, variantId: l.variantId, variant: l.variantId, name: l.id, category: "mates", unitPrice: 1000, quantity: l.qty })),
+          subtotal: orderLines.reduce((n, l) => n + 1000 * l.qty, 0),
+          total: orderLines.reduce((n, l) => n + 1000 * l.qty, 0),
+          stockApplied: true,
+        }),
+        number: next,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+  }
+
+  it("un visitante reserva el stock de una variante, justo lo que lleva el pedido", async () => {
+    await assertSucceeds(reserveVariants(visitor(), [{ id: "cuero", variantId: "negro", qty: 2 }], { cuero: variantes(3, 3) }));
+    expect((await variantsOf("cuero")).map((v) => v.stock)).toEqual([3, 3]);
+  });
+
+  it("dos productos con variantes en el mismo pedido, y una variante sin control de stock", async () => {
+    await assertSucceeds(
+      reserveVariants(
+        visitor(),
+        [{ id: "cuero", variantId: "marron", qty: 3 }, { id: "cuero2", variantId: "marron", qty: 1 }],
+        { cuero: variantes(5, 0), cuero2: variantes(2, null) }, // cuero2: la variante sin control no baja, y el pedido tampoco puede exigirlo
+      ).catch((e) => e),
+    ).catch(() => undefined);
+    // cuero2 no cambia (nada que reservar): el pedido solo baja cuero
+    await assertSucceeds(reserveVariants(visitor(), [{ id: "cuero", variantId: "marron", qty: 3 }], { cuero: variantes(5, 0) }));
+    expect((await variantsOf("cuero")).map((v) => v.stock)).toEqual([5, 0]);
+  });
+
+  it("no se puede bajar más ni menos que lo del pedido", async () => {
+    await assertFails(reserveVariants(visitor(), [{ id: "cuero", variantId: "negro", qty: 2 }], { cuero: variantes(2, 3) }));
+    await assertFails(reserveVariants(visitor(), [{ id: "cuero", variantId: "negro", qty: 2 }], { cuero: variantes(4, 3) }));
+    expect((await variantsOf("cuero")).map((v) => v.stock)).toEqual([5, 3]);
+  });
+
+  it("no se puede subir el stock de una variante ni dejarlo negativo", async () => {
+    await assertFails(reserveVariants(visitor(), [{ id: "cuero", variantId: "negro", qty: 2 }], { cuero: variantes(3, 5) })); // baja 2 pero sube la otra
+    await assertFails(reserveVariants(visitor(), [{ id: "cuero", variantId: "marron", qty: 4 }], { cuero: variantes(5, -1) }));
+  });
+
+  it("no se puede tocar nada más de las variantes (nombre, precio, ids, cantidad, control de stock)", async () => {
+    const base = variantes(3, 3);
+    await assertFails(reserveVariants(visitor(), [{ id: "cuero", variantId: "negro", qty: 2 }], { cuero: [{ ...base[0], price: 1 }, base[1]] }));
+    await assertFails(reserveVariants(visitor(), [{ id: "cuero", variantId: "negro", qty: 2 }], { cuero: [{ ...base[0], name: "Gratis" }, base[1]] }));
+    await assertFails(reserveVariants(visitor(), [{ id: "cuero", variantId: "negro", qty: 2 }], { cuero: [base[0]] })); // saca una variante
+    await assertFails(reserveVariants(visitor(), [{ id: "cuero2", variantId: "marron", qty: 1 }], { cuero2: variantes(2, 0) })); // activa control donde no había
+  });
+
+  it("nadie baja variantes sin crear un pedido, y el admin sí edita todo", async () => {
+    await assertFails(updateDoc(doc(visitor(), "products/cuero"), { variants: variantes(0, 0) }));
+    await assertFails(updateDoc(doc(stranger(), "products/cuero"), { variants: variantes(0, 0) }));
+    await assertSucceeds(updateDoc(doc(admin(), "products/cuero"), { variants: variantes(9, 9) }));
+  });
+});

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProductImage } from "../shared/product-image";
 import { repo } from "../shared/repo";
 import type { Product } from "../shared/types";
@@ -9,7 +9,7 @@ import { useAsync } from "../shared/use-async";
  * La foto principal viene con el producto; las extra se leen recién acá (productImages/{id}),
  * así el catálogo no carga fotos que nadie abrió. Si no se pueden leer, queda solo la principal.
  */
-export function Gallery({ product }: { product: Pick<Product, "id" | "name" | "category" | "image"> }) {
+export function Gallery({ product, photoIndex = null }: { product: Pick<Product, "id" | "name" | "category" | "image">; photoIndex?: number | null }) {
   const { data: extras } = useAsync(() => repo.getProductImages(product.id).catch(() => [] as string[]), [product.id]);
   const slides: (string | null)[] = [product.image, ...(extras ?? [])];
   const [current, setCurrent] = useState(0);
@@ -19,6 +19,12 @@ export function Gallery({ product }: { product: Pick<Product, "id" | "name" | "c
     const el = track.current;
     if (el) el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" });
   }
+
+  // Si el cliente elige una variante con foto propia, la galería salta a esa foto.
+  const count = slides.length;
+  useEffect(() => {
+    if (photoIndex !== null && photoIndex < count) goTo(photoIndex);
+  }, [photoIndex, count]);
 
   return (
     <div className="animate-fade-up min-w-0">

@@ -5,6 +5,8 @@ import { useAsync } from "../../shared/use-async";
 import type { Category, Product } from "../../shared/types";
 import { slugify } from "../../shared/slug";
 import { PhotoPicker } from "../photo-picker";
+import { MAX_VARIANTS } from "../../shared/variants";
+import { newVariantId, VariantsEditor, type VariantDraft } from "../variants-editor";
 import { Card, inputClass } from "../ui";
 
 // Las fotos extra (2ª a 5ª) van juntas en un solo documento de Firestore (límite 1 MB): dejamos margen.
@@ -78,7 +80,14 @@ function ProductForm({
     base?.category ?? (categories.some((c) => c.slug === initialCategory) ? initialCategory! : categories[0]?.slug) ?? "",
   );
   const [onRequest, setOnRequest] = useState(base ? base.price === null : false); // precio a consultar
-  const [trackStock, setTrackStock] = useState(base ? base.stock !== null : true);
+  const [variantLabel, setVariantLabel] = useState(base?.variantLabel ?? "");
+  const [variants, setVariants] = useState<VariantDraft[]>(() =>
+    (base?.variants ?? []).map((v) => ({ id: v.id, name: v.name, price: v.price === null ? "" : String(v.price), stock: v.stock === null ? "" : String(v.stock), photo: v.photo })),
+  );
+  // Con variantes, "controlar stock" se aplica a cada una; sin variantes, al producto.
+  const [trackStock, setTrackStock] = useState(
+    base ? (base.variants.length ? base.variants.some((v) => v.stock !== null) : base.stock !== null) : true,
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -92,6 +101,14 @@ function ProductForm({
     if (!category) return setError("Creá una categoría primero (en Ajustes).");
     if (price !== null && (!Number.isInteger(price) || price < 0)) return setError("El precio tiene que ser un número entero, sin puntos ni centavos.");
     if (trackStock && (!Number.isInteger(stock) || stock < 0)) return setError("El stock tiene que ser un número entero.");
+    const names = variants.map((v) => v.name.trim().toLowerCase());
+    if (variants.length > MAX_VARIANTS) return setError(`Hasta ${MAX_VARIANTS} variantes por producto.`);
+    if (names.some((n) => n === "")) return setError("Escribí el nombre de cada variante (o quitá las que sobran).");
+    if (new Set(names).size !== names.length) return setError("Hay dos variantes con el mismo nombre.");
+    for (const v of variants) {
+      if (v.price.trim() !== "" && (!Number.isInteger(Number(v.price)) || Number(v.price) < 0)) return setError(`El precio de "${v.name}" tiene que ser un número entero.`);
+      if (trackStock && (v.stock.trim() === "" || !Number.isInteger(Number(v.stock)) || Number(v.stock) < 0)) return setError(`El stock de "${v.name}" tiene que ser un número entero.`);
+    }
     const extras = photos.slice(1);
     if (extras.reduce((sum, f) => sum + f.length, 0) > MAX_EXTRA_CHARS) {
       return setError("Las fotos extra pesan demasiado juntas. Quitá alguna o sacá otra más liviana.");
@@ -108,7 +125,15 @@ function ProductForm({
           price,
           category,
           image: photos[0] ?? null,
-          stock: trackStock ? stock : null,
+          stock: trackStock && variants.length === 0 ? stock : null,
+          variantLabel: variants.length ? variantLabel.trim().slice(0, 20) : "",
+          variants: variants.map((v) => ({
+            id: v.id || newVariantId(),
+            name: v.name.trim(),
+            price: v.price.trim() === "" ? null : Number(v.price),
+            stock: trackStock ? Number(v.stock) : null,
+            photo: v.photo !== null && v.photo < photos.length ? v.photo : null,
+          })),
           featured: form.get("featured") === "on",
           active: form.get("active") === "on",
         },
@@ -224,13 +249,22 @@ function ProductForm({
               <input type="checkbox" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} className="accent-oro" />
               Controlar stock
             </label>
-            {trackStock && (
+            {trackStock && variants.length === 0 && (
               <label className="grid gap-1 text-sm font-medium">
                 Stock
                 <input name="stock" type="number" min={0} step={1} inputMode="numeric" defaultValue={base?.stock ?? 0} className={inputClass} />
               </label>
             )}
           </div>
+
+          <VariantsEditor
+            label={variantLabel}
+            onLabel={setVariantLabel}
+            variants={variants}
+            onChange={setVariants}
+            trackStock={trackStock}
+            photoCount={photos.length}
+          />
 
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <label className="flex items-center gap-2">

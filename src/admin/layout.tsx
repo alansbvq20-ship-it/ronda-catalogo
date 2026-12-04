@@ -12,7 +12,7 @@ const tabs = [
   { to: "/admin/productos", label: "Productos" },
   { to: "/admin/pedidos", label: "Pedidos" },
   { to: "/admin/ventas", label: "Ventas" },
-  { to: "/admin/tienda", label: "Tienda", also: "/admin/ajustes" },
+  { to: "/admin/tienda", label: "Tienda", also: ["/admin/ajustes", "/admin/interesados"] },
 ];
 
 export function AdminLayout() {
@@ -71,7 +71,7 @@ export function AdminLayout() {
               to={t.to}
               className={({ isActive }) =>
                 `flex min-h-11 items-center justify-center gap-2 border px-2 text-xs font-semibold uppercase tracking-[0.15em] ${
-                  isActive || (t.also && pathname.startsWith(t.also))
+                  isActive || (t.also && t.also.some((a) => pathname.startsWith(a)))
                     ? "border-oro bg-oro/15 text-oro"
                     : "border-oro/25 text-crema/80 hover:border-oro/60"
                 }`

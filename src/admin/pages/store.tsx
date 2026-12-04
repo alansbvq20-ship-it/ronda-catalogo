@@ -72,6 +72,8 @@ export function StorePage() {
         <p className="text-xs text-crema/60">Horario de Argentina. La tienda lo calcula con la hora actual; no hace falta tocar nada para que se reabra.</p>
       </Card>
 
+      <ComingSoonCard key={JSON.stringify([settings.comingSoon, settings.comingSoonText])} settings={settings} onMessage={setMsg} onSaved={reloadSettings} />
+
       {/* Se vuelve a armar (con sus campos al día) cada vez que se guardan ajustes nuevos */}
       <PauseNow
         key={JSON.stringify([settings.storeOpen, settings.pausedUntil, settings.closedMessage])}
@@ -104,6 +106,56 @@ export function StorePage() {
         </Link>
       </Card>
     </>
+  );
+}
+
+/** Modo "Próximamente": mientras está activado, la tienda muestra solo un formulario para avisar cuando abra. */
+function ComingSoonCard({ settings, onMessage, onSaved }: { settings: Settings; onMessage: (m: Msg) => void; onSaved: () => Promise<void> }) {
+  const [on, setOn] = useState(settings.comingSoon);
+  const [text, setText] = useState(settings.comingSoonText);
+  const [busy, setBusy] = useState(false);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await repo.saveSettings({ comingSoon: on, comingSoonText: text.trim() });
+      await onSaved();
+      onMessage({ ok: true, text: on ? "Listo: la tienda muestra “Muy pronto”." : "Listo: la tienda está visible para todos." });
+    } catch (err) {
+      onMessage({ ok: false, text: err instanceof Error ? err.message : "No se pudo guardar." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className={`mb-4 ${settings.comingSoon ? "border-calabaza-400" : ""}`}>
+      <h2 className={sectionTitle}>Próximamente</h2>
+      <p className="mt-1 text-sm text-crema/70">
+        Activado, los clientes no ven el catálogo: solo “Muy pronto” y un formulario para que dejen su WhatsApp. Desactivalo cuando quieras abrir la tienda.
+      </p>
+      <form onSubmit={save} className="mt-3 grid gap-3">
+        <label className="flex min-h-11 items-center gap-3 text-base font-semibold">
+          <input type="checkbox" className="h-5 w-5 accent-[#C9A66B]" checked={on} onChange={(e) => setOn(e.target.checked)} />
+          Modo “Próximamente” activado
+        </label>
+        <div className="grid gap-1.5">
+          <label htmlFor="cs-text" className={labelText}>
+            Frase para el cliente
+          </label>
+          <textarea id="cs-text" className="campo" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" disabled={busy} className="btn-oro">
+            {busy ? "Guardando…" : "Guardar"}
+          </button>
+          <Link to="/admin/interesados" className="btn-oro">
+            Ver interesados
+          </Link>
+        </div>
+      </form>
+    </Card>
   );
 }
 

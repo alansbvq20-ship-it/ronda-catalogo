@@ -1,4 +1,4 @@
-import type { Category, Delivery, Order, OrderStatus, PaymentMethod, Product, Settings } from "../types";
+import type { Category, Delivery, Interested, Order, OrderStatus, PaymentMethod, Product, Settings } from "../types";
 
 // "Repo" = repositorio: el único lugar que sabe DÓNDE están los datos.
 // Hay dos implementaciones con la misma forma:
@@ -48,6 +48,13 @@ export interface Repo {
   watchSettings(callback: (settings: Settings) => void, onError?: (error: Error) => void): () => void;
   watchCategories(callback: (categories: Category[]) => void, onError?: (error: Error) => void): () => void;
   watchProducts(callback: (products: Product[]) => void, onError?: (error: Error) => void): () => void;
+
+  // ---------- "Próximamente" ----------
+  /** Un visitante deja su nombre y WhatsApp (solo dígitos, con 549) para que le avisen cuando abra la tienda. */
+  addInterested(name: string, phone: string): Promise<void>;
+  /** Panel: la lista de interesados, la última primero, en vivo. */
+  watchInterested(callback: (list: Interested[]) => void, onError?: (error: Error) => void): () => void;
+  deleteInterested(id: string): Promise<void>;
 
   // ---------- Pedido (público) ----------
   /**

@@ -85,7 +85,7 @@ Reglas y lógica:
 - Botón flotante de WhatsApp para consultas (con mensaje "Hola! Tengo una consulta"), que no tape la barra de "Ver pedido".
 - Link a Instagram en el pie.
 
-## [ ] Paso 7 · Modo "Próximamente"
+## [x] Paso 7 · Modo "Próximamente"
 
 En la pestaña Tienda del panel, un interruptor "Próximamente". Activado, la tienda muestra solo: logo grande,
 "Muy pronto", una frase editable y un formulario para dejar nombre y WhatsApp para avisarles cuando abra

@@ -28,7 +28,7 @@ import { repriceOrder, stockDirection, stockLineDeltas } from "../order-logic";
 import { dateFromInstant, deliveryInstant } from "../delivery";
 import { adjustStock, normalizeVariants, stockLinesByProduct, stockUpdate, type StockLine } from "../variants";
 import { seedCategories, seedProducts, seedSettings } from "../seed";
-import type { Category, Order, Product, Settings } from "../types";
+import type { Category, Interested, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
 
 const DEFAULT_SETTINGS: Settings = { ...seedSettings, whatsappNumber: "" };
@@ -189,6 +189,32 @@ export function createFirebaseRepo(config: FirebaseOptions): Repo {
     },
 
     // ---------- Pedido ----------
+
+    async addInterested(name, phone) {
+      await setDoc(doc(collection(db, "interesados")), { name, phone, createdAt: serverTimestamp() }).catch((e) => {
+        throw friendly(e);
+      });
+    },
+
+    watchInterested(callback, onError) {
+      return onSnapshot(
+        query(collection(db, "interesados"), orderBy("createdAt", "desc"), limit(500)),
+        (snap) =>
+          callback(
+            snap.docs.map((d): Interested => {
+              const data = d.data({ serverTimestamps: "estimate" });
+              return { id: d.id, name: data.name ?? "", phone: data.phone ?? "", createdAt: (data.createdAt as Timestamp | undefined)?.toDate().toISOString() ?? "" };
+            }),
+          ),
+        (e) => onError?.(friendly(e)),
+      );
+    },
+
+    async deleteInterested(id) {
+      await deleteDoc(doc(db, "interesados", id)).catch((e) => {
+        throw friendly(e);
+      });
+    },
 
     async insertOrder(draft) {
       try {

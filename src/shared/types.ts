@@ -81,7 +81,13 @@ export type Settings = {
   // ---- Confianza (se edita en Ajustes > Cómo comprar y preguntas) ----
   howToBuy: string[]; // pasos de "Cómo comprar" (hasta 5)
   faqs: Faq[]; // preguntas frecuentes (hasta 10)
+  // ---- Modo "Próximamente" (Tienda > Próximamente): la tienda muestra solo un formulario para avisar cuando abra ----
+  comingSoon: boolean;
+  comingSoonText: string;
 };
+
+/** Alguien que dejó su WhatsApp en la pantalla "Próximamente" (colección "interesados", solo la lee el admin). */
+export type Interested = { id: string; name: string; phone: string; createdAt: string };
 
 export type Faq = { q: string; a: string };
 

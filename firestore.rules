@@ -177,6 +177,18 @@ service cloud.firestore {
         && reserved >= 1 && reserved <= 20;
     }
 
+    // ---------- "Próximamente": gente que deja su WhatsApp para que le avisemos ----------
+    // Cualquiera puede dejar nombre + celular (solo dígitos); solo el admin los lee o los borra.
+    match /interesados/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['name', 'phone', 'createdAt'])
+        && isText(request.resource.data.name, 1, 80)
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('[0-9]{10,15}')
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+    }
+
     // ---------- Administradores ----------
     // Se cargan a mano desde la consola de Firebase (nadie puede crearse admin solo).
 

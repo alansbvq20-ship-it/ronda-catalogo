@@ -632,6 +632,35 @@ describe("envío por zonas", () => {
   });
 });
 
+describe("lista de interesados (modo Próximamente)", () => {
+  const interesado = (extra: Record<string, unknown> = {}) => ({ name: "Lucía", phone: "5491155551234", createdAt: serverTimestamp(), ...extra });
+
+  it("cualquiera puede dejar su nombre y WhatsApp", async () => {
+    await assertSucceeds(setDoc(doc(visitor(), "interesados/a"), interesado()));
+  });
+
+  it("no acepta campos de más, teléfonos raros, nombres vacíos ni fechas inventadas", async () => {
+    await assertFails(setDoc(doc(visitor(), "interesados/b"), interesado({ extra: 1 })));
+    await assertFails(setDoc(doc(visitor(), "interesados/c"), interesado({ phone: "abc" })));
+    await assertFails(setDoc(doc(visitor(), "interesados/d"), interesado({ phone: "123" })));
+    await assertFails(setDoc(doc(visitor(), "interesados/e"), interesado({ name: "" })));
+    await assertFails(setDoc(doc(visitor(), "interesados/f"), interesado({ createdAt: Timestamp.fromDate(new Date("2020-01-01")) })));
+  });
+
+  it("solo el admin los lee y los borra; un visitante no puede cambiarlos", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(fs(ctx), "interesados/x"), { name: "Ana", phone: "5491155551234", createdAt: Timestamp.now() });
+    });
+    await assertFails(getDoc(doc(visitor(), "interesados/x")));
+    await assertFails(getDocs(collection(visitor(), "interesados")));
+    await assertFails(getDoc(doc(stranger(), "interesados/x")));
+    await assertSucceeds(getDocs(collection(admin(), "interesados")));
+    await assertFails(updateDoc(doc(visitor(), "interesados/x"), { name: "Otro" }));
+    await assertFails(deleteDoc(doc(visitor(), "interesados/x")));
+    await assertSucceeds(deleteDoc(doc(admin(), "interesados/x")));
+  });
+});
+
 describe("descuento por forma de pago", () => {
   beforeEach(async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {

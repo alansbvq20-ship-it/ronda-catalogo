@@ -13,6 +13,7 @@ import { ProductsPage } from "./pages/products";
 import { ProductEditPage } from "./pages/product-edit";
 import { SettingsPage } from "./pages/settings";
 import { StorePage } from "./pages/store";
+import { InterestedPage } from "./pages/interested";
 
 // Punto de entrada del PANEL (la app que instalás en tu celular).
 
@@ -37,6 +38,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="productos/nuevo" element={<ProductEditPage />} />
               <Route path="productos/:id" element={<ProductEditPage />} />
               <Route path="tienda" element={<StorePage />} />
+              <Route path="interesados" element={<InterestedPage />} />
               <Route path="ajustes" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/admin/pedidos" replace />} />
             </Route>

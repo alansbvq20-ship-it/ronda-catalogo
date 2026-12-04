@@ -7,7 +7,7 @@ import { seedCategories, seedProducts, seedSettings } from "../seed";
 import { repriceOrder, stockDirection, stockLineDeltas } from "../order-logic";
 import { adjustStock, normalizeVariants, stockLinesByProduct } from "../variants";
 import { storeStatus } from "../store-hours";
-import type { Category, Order, Product, Settings } from "../types";
+import type { Category, Interested, Order, Product, Settings } from "../types";
 import type { AdminUser, Repo } from "./types";
 
 const KEY = "ronda-demo-db";
@@ -20,6 +20,7 @@ type Db = {
   products: Product[];
   orders: Order[];
   nextNumber: number;
+  interested?: Interested[]; // los que dejaron su WhatsApp en "Próximamente"
   productImages?: Record<string, string[]>; // fotos extra por producto (en Firestore: productImages/{id})
 };
 
@@ -108,6 +109,23 @@ export function createDemoRepo(): Repo {
     },
     async getProductsByIds(ids) {
       return load().products.filter((p) => ids.includes(p.id));
+    },
+
+    async addInterested(name, phone) {
+      await pause();
+      const db = load();
+      db.interested = [...(db.interested ?? []), { id: crypto.randomUUID(), name, phone, createdAt: now() }];
+      save(db);
+    },
+    watchInterested(callback) {
+      const emit = () => callback([...(load().interested ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      emit();
+      return subscribe(emit);
+    },
+    async deleteInterested(id) {
+      const db = load();
+      db.interested = (db.interested ?? []).filter((i) => i.id !== id);
+      save(db);
     },
 
     async insertOrder(draft) {

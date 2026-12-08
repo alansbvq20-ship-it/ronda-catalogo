@@ -93,7 +93,7 @@ export function HomePage() {
                 type="button"
                 aria-pressed={onlyOffers}
                 onClick={() => setOnlyOffers((v) => !v)}
-                className={`min-h-11 px-3 text-xs font-bold uppercase tracking-[0.15em] ${onlyOffers ? "bg-calabaza-400 text-noche" : "text-calabaza-400"}`}
+                className={`min-h-11 cursor-pointer px-3 text-xs font-bold uppercase tracking-[0.15em] transition-colors ${onlyOffers ? "bg-calabaza-400 text-noche hover:bg-calabaza-400/85" : "border-b-2 border-transparent text-calabaza-400 hover:border-calabaza-400"}`}
               >
                 {onlyOffers ? "Ver todo" : "Ofertas"}
               </button>
@@ -103,7 +103,7 @@ export function HomePage() {
                 key={s.slug}
                 type="button"
                 onClick={() => goTo(s.slug)}
-                className="min-h-11 px-3 text-xs font-semibold uppercase tracking-[0.15em] text-crema/85 transition-colors active:text-oro"
+                className="min-h-11 cursor-pointer border-b-2 border-transparent px-3 text-xs font-semibold uppercase tracking-[0.15em] text-crema/85 transition-colors hover:border-oro hover:text-oro active:text-oro"
               >
                 {s.name}
               </button>

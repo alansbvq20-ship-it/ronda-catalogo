@@ -36,6 +36,9 @@ export function totalStock(p: Pick<Product, "stock" | "variants">): number | nul
   return p.variants.reduce((n, v) => n + (v.stock ?? 0), 0);
 }
 
+/** Con este stock o menos (y más de 0) se avisa "Últimas unidades" / "Quedan solo…". */
+export const LOW_STOCK = 2;
+
 export const isSoldOut = (p: Pick<Product, "stock" | "variants">) => totalStock(p) === 0;
 
 /** Rango de precios para el catálogo: "Desde $X" cuando las variantes tienen precios distintos. */

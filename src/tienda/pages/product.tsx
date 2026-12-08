@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { formatARS } from "../../shared/format";
 import { lineKey } from "../../shared/types";
-import { findVariant, hasVariants, isSoldOut, priceFrom, stockOf, totalStock, unitPriceOf } from "../../shared/variants";
+import { LOW_STOCK, findVariant, hasVariants, isSoldOut, priceFrom, stockOf, totalStock, unitPriceOf } from "../../shared/variants";
 import { completeYourRound, kindOf } from "../../shared/suggestions";
 import { track } from "../analytics";
 import { Gallery } from "../gallery";
@@ -156,7 +156,7 @@ export function ProductPage() {
               o seguí mirando.
             </p>
           )}
-          {stock !== null && stock > 0 && stock <= 3 && (
+          {stock !== null && stock > 0 && stock <= LOW_STOCK && (
             <p className="text-sm font-medium text-calabaza-400">¡Quedan solo {stock}!</p>
           )}
           {/cuero/i.test(`${product.name} ${product.description}`) && (

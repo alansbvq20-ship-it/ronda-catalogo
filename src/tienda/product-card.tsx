@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { formatPrice } from "../shared/format";
 import { ProductImage } from "../shared/product-image";
 import { lineKey, type Product } from "../shared/types";
-import { hasVariants, isSoldOut, priceFrom, totalStock } from "../shared/variants";
+import { LOW_STOCK, hasVariants, isSoldOut, priceFrom, totalStock } from "../shared/variants";
 import { useCart } from "./cart";
 import { OfferPrice } from "./offer-price";
 
@@ -92,7 +92,7 @@ export function ProductRow({ product }: { product: Product }) {
   const stock = totalStock(product);
   const soldOut = isSoldOut(product);
   const maxed = stock !== null && inCart >= stock;
-  const lowStock = stock !== null && stock > 0 && stock <= 3;
+  const lowStock = stock !== null && stock > 0 && stock <= LOW_STOCK;
   const { price, varies } = priceFrom(product);
 
   return (

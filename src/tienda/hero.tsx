@@ -2,7 +2,7 @@ import { formatARS } from "../shared/format";
 import type { Settings } from "../shared/types";
 
 /** Lo que usa la portada. La tienda lo saca de Ajustes; la vista previa del panel, de lo que se está escribiendo. */
-export type HeroData = Pick<Settings, "storeName" | "logo" | "heroImage" | "heroTitle" | "heroSubtitle" | "freeDeliveryFrom">;
+export type HeroData = Pick<Settings, "storeName" | "logo" | "heroImage" | "heroTitle" | "heroSubtitle" | "freeDeliveryFrom" | "announcement">;
 
 /**
  * Portada de la tienda: un solo bloque de presentación.
@@ -37,7 +37,8 @@ export function Hero({ data }: { data: HeroData }) {
             />
           </h1>
           <p className="mt-3 text-xs font-medium uppercase tracking-[0.3em] text-oro @xl:text-sm">Mates · Yerbas · Accesorios</p>
-          {data.freeDeliveryFrom > 0 && (
+          {/* Si la barra de arriba ya habla del envío, no se repite acá */}
+          {data.freeDeliveryFrom > 0 && !/env[ií]o/i.test(data.announcement) && (
             <p className="mt-2 text-xs uppercase tracking-[0.15em] text-crema/70">
               Envío sin cargo desde {formatARS(data.freeDeliveryFrom)}
             </p>

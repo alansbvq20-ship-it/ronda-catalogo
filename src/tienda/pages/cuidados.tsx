@@ -7,7 +7,7 @@ const PASOS_CURADO = [
   { t: "Agregá agua tibia", d: "Sumá agua tibia, nunca hirviendo, hasta cubrir la yerba. Apretá la yerba contra las paredes con una cuchara." },
   { t: "Dejalo reposar", d: "Dejalo así entre 24 y 48 horas. Con eso el mate toma sabor, se ablanda la fibra y se asienta el material." },
   { t: "Vaciá y raspá", d: "Tirá la yerba y raspá suavemente el interior con una cuchara para sacar los restos sueltos." },
-  { t: "Enjuagá y secalo bien", d: "Enjuagalo con agua tibia, dejalo boca arriba y que se seque del todo, lejos del sol directo, antes de usarlo." },
+  { t: "Dejalo secar bien", d: "No lo enjuagues. Dejalo boca arriba y que se seque del todo, lejos del sol directo, antes de usarlo." },
 ];
 
 const PASOS_CEBADO = [
@@ -21,7 +21,7 @@ const PASOS_CEBADO = [
 
 const PASOS_LIMPIEZA = [
   "Cuando terminás, vaciá la yerba enseguida: no la dejes adentro de un día para otro.",
-  "Enjuagá solo el interior con agua, sin mojar el cuero. Nunca lo sumerjas ni lo pongas bajo la canilla abierta.",
+  "No lo laves ni lo enjuagues: solo sacá la yerba. Nunca lo sumerjas ni lo pongas bajo la canilla.",
   "No uses detergente, lavandina ni el lavavajillas.",
   "Dejalo secar con la boca hacia arriba, en un lugar ventilado y a la sombra (no al sol ni cerca del fuego).",
   "Guardalo bien seco y sin tapar. Si aparece una mancha blanca adentro, raspala suave y volvé a curarlo.",

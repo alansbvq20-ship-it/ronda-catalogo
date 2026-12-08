@@ -7,7 +7,7 @@ const PASOS_CURADO = [
   { t: "Agregá agua tibia", d: "Sumá agua tibia, nunca hirviendo, hasta cubrir la yerba. Apretá la yerba contra las paredes con una cuchara." },
   { t: "Dejalo reposar", d: "Dejalo así entre 24 y 48 horas. Con eso el mate toma sabor, se ablanda la fibra y se asienta el material." },
   { t: "Vaciá y raspá", d: "Tirá la yerba y raspá suavemente el interior con una cuchara para sacar los restos sueltos." },
-  { t: "Enjuagá y secalo bien", d: "Enjuagalo con agua tibia, dejalo boca abajo y que se seque del todo, lejos del sol directo, antes de usarlo." },
+  { t: "Enjuagá y secalo bien", d: "Enjuagalo con agua tibia, dejalo boca arriba y que se seque del todo, lejos del sol directo, antes de usarlo." },
 ];
 
 const PASOS_CEBADO = [
@@ -89,7 +89,7 @@ export function CuidadosPage() {
           ))}
         </ol>
         <p className="mt-6 text-sm text-crema/70">
-          Tip: después de cada uso, vaciá la yerba y dejalo secar boca abajo. Así evitás la humedad y el mal olor.
+          Tip: después de cada uso, vaciá la yerba y dejalo secar boca arriba. Así evitás la humedad y el mal olor.
         </p>
       </section>
 

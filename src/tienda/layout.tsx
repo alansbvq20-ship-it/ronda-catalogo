@@ -181,6 +181,9 @@ export function Layout() {
         </div>
         <p className="border-t border-oro/15 py-4 text-center text-xs text-crema/60">
           © {YEAR} {settings.storeName}
+          <span className="mt-1 block">
+            Diseño y desarrollo: <span className="text-oro">Aura Digital Estudio</span>
+          </span>
         </p>
       </footer>
     </div>

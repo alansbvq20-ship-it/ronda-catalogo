@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { Product } from "../../shared/types";
 import { offerOf } from "../../shared/offers";
 import { isSoldOut, priceFrom } from "../../shared/variants";
@@ -137,7 +137,7 @@ export function HomePage() {
       </div>
 
       {/* ---------- Preguntas frecuentes ---------- */}
-      {settings.faqs.length > 0 && (
+      {(
         <section className="mx-auto mt-14 max-w-3xl px-5">
           <h2 className="font-display text-[30px] font-semibold leading-none text-oro">Preguntas frecuentes</h2>
           <div className="mt-3 h-px bg-oro/30" />
@@ -150,6 +150,19 @@ export function HomePage() {
               <p className="pb-4 text-sm leading-relaxed text-crema/75">{f.a}</p>
             </details>
           ))}
+          {/* Pregunta fija sobre el cuero: enlaza a la guía (no se edita desde Ajustes) */}
+          <details className="group border-b border-oro/20">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold">
+              ¿Por qué se pone feo el cuero de mi mate?
+              <span className="text-oro transition group-open:rotate-45" aria-hidden>+</span>
+            </summary>
+            <p className="pb-4 text-sm leading-relaxed text-crema/75">
+              Casi siempre es porque el agua se filtra entre el cuero y la calabaza: no se seca y aparecen manchas, olor y moho. Cebá sin que el agua llegue a la virola ni moje el cuero.{" "}
+              <Link to="/guia/cuidados#cebar" className="text-oro underline underline-offset-4">
+                Mirá la guía “Cómo cuidar tu mate” →
+              </Link>
+            </p>
+          </details>
         </section>
       )}
     </>

@@ -12,15 +12,21 @@ export function Layout() {
   const { settings } = useCatalog();
   const status = useStoreStatus(settings); // abierta o pausada ahora (pausa manual o programada)
   const { count, subtotal, hasPriceToConfirm } = useCart();
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const [added, setAdded] = useState<string | null>(null);
   const [bump, setBump] = useState(0);
   const timer = useRef<number>(undefined);
 
-  // Al cambiar de página, volver arriba
+  // Al cambiar de página, volver arriba; si el link trae #ancla (ej. /guia/cuidados#cebar), bajar suave hasta ahí
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    const el = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    if (el) {
+      const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: reducir ? "auto" : "smooth", block: "start" });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname, hash]);
 
   // Cartelito "Agregaste…" + el botón del pedido "salta"
   useEffect(() => {
@@ -175,6 +181,9 @@ export function Layout() {
                   @{settings.instagram}
                 </a>
               )}
+              <Link to="/guia/cuidados" className="py-1 underline-offset-4 hover:underline">
+                Cómo cuidar tu mate
+              </Link>
               {settings.pickupInfo && <p>{settings.pickupInfo}</p>}
             </div>
           </div>

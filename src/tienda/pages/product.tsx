@@ -159,9 +159,17 @@ export function ProductPage() {
           {stock !== null && stock > 0 && stock <= 3 && (
             <p className="text-sm font-medium text-calabaza-400">¡Quedan solo {stock}!</p>
           )}
+          {/cuero/i.test(`${product.name} ${product.description}`) && (
+            <p className="border border-oro/30 bg-panel p-3 text-sm text-crema/80">
+              Mate forrado en cuero: cebalo sin mojar el borde ni el cuero.{" "}
+              <Link to="/guia/cuidados#cebar" className="text-oro underline underline-offset-4">
+                Ver cómo →
+              </Link>
+            </p>
+          )}
           {kindOf(category) === "mate" && (
-            <Link to="/guia/curar-mate" className="text-sm text-oro underline underline-offset-4">
-              ¿Cómo se cura un mate nuevo?
+            <Link to="/guia/cuidados#cebar" className="text-sm text-oro underline underline-offset-4">
+              Cómo cuidar tu mate
             </Link>
           )}
         </div>

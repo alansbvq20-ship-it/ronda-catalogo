@@ -1,6 +1,6 @@
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import "../shared/oscuro.css";
 import { initAnalytics } from "./analytics";
 import { CatalogProvider, useCatalog } from "./catalog";
@@ -9,7 +9,7 @@ import { Layout } from "./layout";
 import { HomePage } from "./pages/home";
 import { ProductPage } from "./pages/product";
 import { CartPage } from "./pages/cart";
-import { CurarMatePage } from "./pages/curar-mate";
+import { CuidadosPage } from "./pages/cuidados";
 import { ComingSoonPage } from "./pages/coming-soon";
 import { NotFound } from "./pages/not-found";
 
@@ -29,7 +29,8 @@ function App() {
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="p/:slug" element={<ProductPage />} />
-          <Route path="guia/curar-mate" element={<CurarMatePage />} />
+          <Route path="guia/cuidados" element={<CuidadosPage />} />
+          <Route path="guia/curar-mate" element={<Navigate to="/guia/cuidados" replace />} />
           <Route path="carrito" element={<CartPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

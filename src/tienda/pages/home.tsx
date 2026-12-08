@@ -143,20 +143,20 @@ export function HomePage() {
           <div className="mt-3 h-px bg-oro/30" />
           {settings.faqs.map((f, i) => (
             <details key={i} className="group border-b border-oro/20">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-2 py-3 text-sm font-semibold transition hover:bg-oro/10 hover:text-oro group-open:text-oro">
                 {f.q}
                 <span className="text-oro transition group-open:rotate-45" aria-hidden>+</span>
               </summary>
-              <p className="pb-4 text-sm leading-relaxed text-crema/75">{f.a}</p>
+              <p className="px-2 pb-4 text-sm leading-relaxed text-crema/75">{f.a}</p>
             </details>
           ))}
           {/* Pregunta fija sobre el cuero: enlaza a la guía (no se edita desde Ajustes) */}
           <details className="group border-b border-oro/20">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-2 py-3 text-sm font-semibold transition hover:bg-oro/10 hover:text-oro group-open:text-oro">
               ¿Por qué se pone feo el cuero de mi mate?
               <span className="text-oro transition group-open:rotate-45" aria-hidden>+</span>
             </summary>
-            <p className="pb-4 text-sm leading-relaxed text-crema/75">
+            <p className="px-2 pb-4 text-sm leading-relaxed text-crema/75">
               Casi siempre es porque el agua se filtra entre el cuero y la calabaza: no se seca y aparecen manchas, olor y moho. Cebá sin que el agua llegue a la virola ni moje el cuero.{" "}
               <Link to="/guia/cuidados#cebar" className="text-oro underline underline-offset-4">
                 Mirá la guía “Cómo cuidar tu mate” →

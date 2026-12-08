@@ -162,6 +162,9 @@ export function Layout() {
                 </li>
               ))}
             </ol>
+            <Link to="/guia/cuidados" className="mt-3 inline-block py-1 text-oro underline underline-offset-4">
+              Cómo cuidar tu mate →
+            </Link>
           </div>
           <div className="text-sm">
             <p className="font-display text-xl font-semibold text-oro">Contacto</p>
@@ -181,9 +184,6 @@ export function Layout() {
                   @{settings.instagram}
                 </a>
               )}
-              <Link to="/guia/cuidados" className="py-1 underline-offset-4 hover:underline">
-                Cómo cuidar tu mate
-              </Link>
               {settings.pickupInfo && <p>{settings.pickupInfo}</p>}
             </div>
           </div>

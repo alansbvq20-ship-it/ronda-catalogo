@@ -182,7 +182,14 @@ export function Layout() {
         <p className="border-t border-oro/15 py-4 text-center text-xs text-crema/60">
           © {YEAR} {settings.storeName}
           <span className="mt-1 block">
-            Diseño y desarrollo: <span className="text-oro">Aura Digital Estudio</span>
+            Diseño y desarrollo:{" "}
+            <a href="https://www.auradigitalestudio.com" target="_blank" rel="noreferrer" className="text-oro underline-offset-4 hover:underline">
+              Aura Digital Estudio
+            </a>
+            {" · "}
+            <a href="https://instagram.com/auradigitalestudio.ok" target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">
+              @auradigitalestudio.ok
+            </a>
           </span>
         </p>
       </footer>
